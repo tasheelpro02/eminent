@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · light theme · search bar · particle background</title>
+  <!-- Font Awesome 6 (free) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <!-- Chart.js 3 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f0f5fe; /* light base */
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ---------- CANVAS PARTICLE BACKGROUND (light theme version) ---------- */
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.35; /* softer for light theme */
+    }
+
+    /* main container above canvas */
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(2px);
+    }
+
+    /* ----- SIDEBAR (light glass) ----- */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      letter-spacing: -0.5px;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+
+    .sidebar-header p {
+      font-size: 0.8rem;
+      opacity: 0.6;
+      color: #2f4468;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s ease;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+      backdrop-filter: blur(5px);
+      border: 1px solid transparent;
+    }
+
+    .menu-item i {
+      width: 22px;
+      font-size: 1.2rem;
+      color: #3f6190;
+    }
+
+    .menu-item:hover {
+      background: rgba(255, 255, 255, 0.9);
+      border-color: rgba(0, 50, 100, 0.15);
+      color: #0b233c;
+    }
+
+    .menu-item.active {
+      background: rgba(255, 255, 255, 0.95);
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .menu-item .arrow {
+      margin-left: auto;
+      transition: transform 0.3s;
+      font-size: 0.8rem;
+    }
+
+    .menu-item .arrow.rotated {
+      transform: rotate(90deg);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+      max-height: 0;
+    }
+
+    .submenu-container.open {
+      max-height: 400px;
+    }
+
+    .submenu {
+      margin-left: 32px;
+      padding-left: 12px;
+      border-left: 1px dashed rgba(0,0,0,0.15);
+    }
+
+    .submenu .menu-item {
+      padding: 8px 16px;
+      font-size: 0.88rem;
+    }
+
+    /* ----- MAIN CONTENT (light glass panels) ----- */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    /* top bar with search + user */
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 10px 30px -12px rgba(0,0,0,0.1);
+    }
+
+    /* search bar */
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      background: rgba(255,255,255,0.8);
+      border-radius: 40px;
+      padding: 6px 16px;
+      border: 1px solid rgba(0,0,0,0.06);
+      width: 300px;
+    }
+
+    .search-wrapper i {
+      color: #6a7f9f;
+      font-size: 1rem;
+      margin-right: 10px;
+    }
+
+    .search-wrapper input {
+      border: none;
+      background: transparent;
+      outline: none;
+      font-size: 0.95rem;
+      width: 100%;
+      color: #1e3b5c;
+    }
+
+    .search-wrapper input::placeholder {
+      color: #8a9bb8;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(255,255,255,0.6);
+      padding: 6px 20px 6px 12px;
+      border-radius: 40px;
+      border: 1px solid rgba(255,255,255,0.8);
+    }
+
+    .user-info img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid white;
+    }
+
+    .user-info span {
+      font-weight: 600;
+      color: #1d3b5c;
+    }
+
+    .logout-btn {
+      background: rgba(255,255,255,0.5);
+      border: 1px solid rgba(0,0,0,0.1);
+      padding: 8px 24px;
+      border-radius: 40px;
+      color: #1f3a60;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.2s;
+      backdrop-filter: blur(8px);
+    }
+
+    .logout-btn:hover {
+      background: white;
+      border-color: #80b0ff;
+    }
+
+    .dashboard-grid {
+      padding: 12px 28px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+
+    .chart-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border-radius: 36px;
+      padding: 24px 26px;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 20px 40px -20px rgba(0, 30, 60, 0.15);
+      transition: 0.2s;
+    }
+
+    .chart-card:hover {
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 30px 55px -18px #3f6ab0;
+    }
+
+    .half-width { flex: 1 1 calc(50% - 12px); min-width: 320px; }
+    .three-quarter { flex: 3 1 calc(75% - 12px); min-width: 350px; }
+    .one-quarter { flex: 1 1 calc(25% - 12px); min-width: 220px; }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .card-header h3 {
+      font-weight: 600;
+      font-size: 1.3rem;
+      color: #1f3a60;
+    }
+
+    .badge {
+      background: rgba(255,255,255,0.8);
+      backdrop-filter: blur(8px);
+      padding: 5px 16px;
+      border-radius: 40px;
+      font-size: 0.8rem;
+      border: 1px solid rgba(0,0,0,0.05);
+      color: #2b4d7a;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      color: #1e3b58;
+    }
+
+    th {
+      text-align: left;
+      padding: 14px 8px 8px 8px;
+      color: #4e6580;
+      font-weight: 600;
+      font-size: 0.8rem;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+
+    td {
+      padding: 10px 8px;
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+
+    .status-badge {
+      background: rgba(250, 250, 250, 0.8);
+      backdrop-filter: blur(4px);
+      color: #2f4f77;
+      padding: 4px 12px;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .status-badge.in-progress { background: #e5f0ff; color: #1f5090; }
+    .status-badge.pending { background: #fff1dd; color: #a55500; }
+    .balance-high { font-weight: 700; color: #194a7a; }
+
+    canvas {
+      max-height: 250px !important;
+      height: 240px !important;
+      width: 100% !important;
+    }
+
+    .main::-webkit-scrollbar { width: 6px; }
+    .main::-webkit-scrollbar-track { background: transparent; }
+    .main::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 20px; }
+  </style>
+</head>
+<body>
+  <!-- Particle Canvas background (light) -->
+  <canvas id="particle-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- SIDEBAR (same structure with submenu icons) -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h2>Eminent<span style="font-weight:300;">Docs</span></h2>
+        <p>clearing dashboard</p>
+      </div>
+      <div class="sidebar-menu">
+        <div class="menu-item active"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item"><i class="fas fa-users"></i> Customers</div>
+        
+        <!-- Sales with submenu icons -->
+        <div class="menu-item has-submenu" data-target="sub-sales">
+          <i class="fas fa-chart-line"></i> Sales
+          <i class="fas fa-chevron-right arrow"></i>
+        </div>
+        <div class="submenu-container" id="sub-sales">
+          <div class="submenu">
+            <div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div>
+            <div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div>
+            <div class="menu-item"><i class="fas fa-money-bill-wave"></i> Payments</div>
+          </div>
+        </div>
+
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+
+        <!-- Accounting with submenu icons -->
+        <div class="menu-item has-submenu" data-target="sub-accounting">
+          <i class="fas fa-book"></i> Accounting
+          <i class="fas fa-chevron-right arrow"></i>
+        </div>
+        <div class="submenu-container" id="sub-accounting">
+          <div class="submenu">
+            <div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div>
+            <div class="menu-item"><i class="fas fa-wallet"></i> Expense Managements</div>
+            <div class="menu-item"><i class="fas fa-calculator"></i> Taxes</div>
+            <div class="menu-item"><i class="fas fa-chart-pie"></i> Financial Reports</div>
+          </div>
+        </div>
+
+        <!-- HR Management with submenu icons -->
+        <div class="menu-item has-submenu" data-target="sub-hr">
+          <i class="fas fa-users-gear"></i> HR Management
+          <i class="fas fa-chevron-right arrow"></i>
+        </div>
+        <div class="submenu-container" id="sub-hr">
+          <div class="submenu">
+            <div class="menu-item"><i class="fas fa-id-card"></i> Employees</div>
+            <div class="menu-item"><i class="fas fa-calendar-check"></i> Attendance</div>
+            <div class="menu-item"><i class="fas fa-umbrella-beach"></i> Leave Management</div>
+            <div class="menu-item"><i class="fas fa-coins"></i> Payroll</div>
+            <div class="menu-item"><i class="fas fa-chart-simple"></i> Performance</div>
+            <div class="menu-item"><i class="fas fa-person-circle-plus"></i> Recruitments</div>
+          </div>
+        </div>
+
+        <div class="menu-item"><i class="fas fa-folder-open"></i> Documents management</div>
+
+        <!-- Administration with submenu icons -->
+        <div class="menu-item has-submenu" data-target="sub-admin">
+          <i class="fas fa-shield"></i> Administration
+          <i class="fas fa-chevron-right arrow"></i>
+        </div>
+        <div class="submenu-container" id="sub-admin">
+          <div class="submenu">
+            <div class="menu-item"><i class="fas fa-user-lock"></i> Users & Roles</div>
+            <div class="menu-item"><i class="fas fa-building"></i> Company Settings</div>
+            <div class="menu-item"><i class="fas fa-sliders"></i> System Settings</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT with search bar -->
+    <div class="main">
+      <div class="top-bar">
+        <!-- Search bar (light) -->
+        <div class="search-wrapper">
+          <i class="fas fa-search"></i>
+          <input type="text" placeholder="Search transactions, customers...">
+        </div>
+
+        <div class="user-profile">
+          <div class="user-info">
+            <img src="https://i.pravatar.cc/120?u=eminent123" alt="user">
+            <span>Michael Chen</span>
+          </div>
+          <button class="logout-btn" onclick="alert('Logged out (demo)')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- ROW 1: side by side charts -->
+        <div class="row">
+          <div class="chart-card half-width">
+            <div class="card-header"><h3><i class="fas fa-chart-bar"></i> Daily Transactions by Source</h3><span class="badge">live</span></div>
+            <canvas id="barChart"></canvas>
+          </div>
+          <div class="chart-card half-width">
+            <div class="card-header"><h3><i class="fas fa-chart-line"></i> Daily totals & profit</h3><span class="badge">auto</span></div>
+            <canvas id="lineChart"></canvas>
+          </div>
+        </div>
+
+        <!-- ROW 2: tables (last 10 transactions & invoices) -->
+        <div class="row">
+          <div class="chart-card half-width">
+            <div class="card-header"><h3><i class="fas fa-clock"></i> Last 10 Transactions</h3><span class="badge">recent</span></div>
+            <table>
+              <thead><tr><th>ID</th><th>Customer</th><th>Amount</th><th>Type</th><th>Date</th></tr></thead>
+              <tbody>
+                <tr><td>#T-4123</td><td>Abdul Rahman</td><td>$1,250</td><td>Visa</td><td>10 Apr</td></tr>
+                <tr><td>#T-4122</td><td>Noura Ali</td><td>$830</td><td>Apostille</td><td>10 Apr</td></tr>
+                <tr><td>#T-4121</td><td>Rashid Khan</td><td>$2,100</td><td>Commercial</td><td>09 Apr</td></tr>
+                <tr><td>#T-4120</td><td>Fatima Hassan</td><td>$575</td><td>Education</td><td>09 Apr</td></tr>
+                <tr><td>#T-4119</td><td>Omar Yusuf</td><td>$3,200</td><td>Immigration</td><td>09 Apr</td></tr>
+                <tr><td>#T-4118</td><td>Lina Ahmed</td><td>$960</td><td>HRD</td><td>08 Apr</td></tr>
+                <tr><td>#T-4117</td><td>Zayed Sultan</td><td>$1,480</td><td>Legalisation</td><td>08 Apr</td></tr>
+                <tr><td>#T-4116</td><td>Hessa Hamdan</td><td>$720</td><td>Visa</td><td>08 Apr</td></tr>
+                <tr><td>#T-4115</td><td>Khalid Nasser</td><td>$2,550</td><td>Attestation</td><td>07 Apr</td></tr>
+                <tr><td>#T-4114</td><td>Mariam Faraj</td><td>$1,190</td><td>Commercial</td><td>07 Apr</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="chart-card half-width">
+            <div class="card-header"><h3><i class="fas fa-file-invoice"></i> Last 10 Invoices</h3><span class="badge">unpaid/paid</span></div>
+            <table>
+              <thead><tr><th>Invoice #</th><th>Client</th><th>Amount</th><th>Status</th><th>Due</th></tr></thead>
+              <tbody>
+                <tr><td>INV-9231</td><td>Aisha Mirza</td><td>$1,800</td><td>Paid</td><td>12 Apr</td></tr>
+                <tr><td>INV-9230</td><td>TechSource LLC</td><td>$3,450</td><td>Pending</td><td>15 Apr</td></tr>
+                <tr><td>INV-9229</td><td>Dr. Sami F.</td><td>$950</td><td>Paid</td><td>05 Apr</td></tr>
+                <tr><td>INV-9228</td><td>Gulf Shipping</td><td>$5,220</td><td>Overdue</td><td>01 Apr</td></tr>
+                <tr><td>INV-9227</td><td>Noor Alketbi</td><td>$660</td><td>Paid</td><td>08 Apr</td></tr>
+                <tr><td>INV-9226</td><td>Al Jaber Group</td><td>$2,890</td><td>Pending</td><td>18 Apr</td></tr>
+                <tr><td>INV-9225</td><td>Emily Watson</td><td>$1,100</td><td>Paid</td><td>02 Apr</td></tr>
+                <tr><td>INV-9224</td><td>Burj HR</td><td>$4,300</td><td>Paid</td><td>22 Mar</td></tr>
+                <tr><td>INV-9223</td><td>Hamdan & Co</td><td>$1,750</td><td>Pending</td><td>20 Apr</td></tr>
+                <tr><td>INV-9222</td><td>Nadia T.</td><td>$820</td><td>Paid</td><td>28 Mar</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ROW 3: pending works + top balances -->
+        <div class="row">
+          <div class="chart-card three-quarter">
+            <div class="card-header"><h3><i class="fas fa-clipboard-list"></i> Pending works (last 10)</h3><span class="badge">in progress</span></div>
+            <table>
+              <thead><tr><th>Task</th><th>Customer</th><th>Assigned</th><th>Status</th><th>Due</th></tr></thead>
+              <tbody>
+                <tr><td>Visa attestation</td><td>Ahmed Mansour</td><td>Lina</td><td><span class="status-badge in-progress">in progress</span></td><td>12 Apr</td></tr>
+                <tr><td>Degree apostille</td><td>Noura Rashid</td><td>Omar</td><td><span class="status-badge pending">pending</span></td><td>15 Apr</td></tr>
+                <tr><td>Commercial license</td><td>Delta Traders</td><td>Fatima</td><td><span class="status-badge pending">pending</span></td><td>18 Apr</td></tr>
+                <tr><td>HRD verification</td><td>Mona Fikri</td><td>Zoya</td><td><span class="status-badge in-progress">in progress</span></td><td>10 Apr</td></tr>
+                <tr><td>Police clearance</td><td>Joseph George</td><td>Yousef</td><td><span class="status-badge pending">pending</span></td><td>22 Apr</td></tr>
+                <tr><td>Birth certificate</td><td>Khalid Salim</td><td>Lina</td><td><span class="status-badge in-progress">in progress</span></td><td>09 Apr</td></tr>
+                <tr><td>Embassy legalisation</td><td>Fatima Al Ali</td><td>Nadia</td><td><span class="status-badge pending">pending</span></td><td>25 Apr</td></tr>
+                <tr><td>Power of attorney</td><td>Al Nahyan Co</td><td>Hamdan</td><td><span class="status-badge in-progress">in progress</span></td><td>11 Apr</td></tr>
+                <tr><td>Marriage certificate</td><td>Sophie Chen</td><td>Mariam</td><td><span class="status-badge pending">pending</span></td><td>30 Apr</td></tr>
+                <tr><td>Company registration</td><td>Startup Hub</td><td>Omar</td><td><span class="status-badge in-progress">in progress</span></td><td>17 Apr</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="chart-card one-quarter">
+            <div class="card-header"><h3><i class="fas fa-crown"></i> Top balances</h3><span class="badge">credit</span></div>
+            <table>
+              <thead><tr><th>Customer</th><th>Balance</th></tr></thead>
+              <tbody>
+                <tr><td>Abdul Rahman Holding</td><td class="balance-high">$18,200</td></tr>
+                <tr><td>Emirates Education</td><td class="balance-high">$14,750</td></tr>
+                <tr><td>Gulf Medical</td><td class="balance-high">$12,400</td></tr>
+                <tr><td>Al Jaber Group</td><td class="balance-high">$9,850</td></tr>
+                <tr><td>Burj HR Consultancy</td><td class="balance-high">$8,220</td></tr>
+                <tr><td>TechSource LLC</td><td class="balance-high">$7,630</td></tr>
+                <tr><td>Delta Traders</td><td class="balance-high">$6,990</td></tr>
+                <tr><td>Nadia T.</td><td class="balance-high">$5,425</td></tr>
+                <tr><td>Dr. Samir Kazim</td><td class="balance-high">$4,870</td></tr>
+                <tr><td>Lamar Construction</td><td class="balance-high">$4,110</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript for particle background, submenus, auto charts -->
+  <script>
+    (function() {
+      // ----- PARTICLE BACKGROUND (light theme version) -----
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height;
+      let particles = [];
+      const PARTICLE_COUNT = 70;
+      const CONNECT_DISTANCE = 140;
+      let mouseX = -1000, mouseY = -1000;
+
+      function initParticles() {
+        particles = [];
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          particles.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            vx: (Math.random() - 0.5) * 0.3,
+            vy: (Math.random() - 0.5) * 0.3,
+            size: Math.random() * 2.5 + 1.5,
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        initParticles();
+      }
+
+      function drawParticles() {
+        ctx.clearRect(0, 0, width, height);
+
+        for (let p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0) p.x = width;
+          if (p.x > width) p.x = 0;
+          if (p.y < 0) p.y = height;
+          if (p.y > height) p.y = 0;
+
+          // mouse repulsion
+          const dx = p.x - mouseX;
+          const dy = p.y - mouseY;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 100) {
+            const force = (100 - dist) / 100;
+            p.x += (dx / dist || 0) * force * 0.8;
+            p.y += (dy / dist || 0) * force * 0.8;
+          }
+        }
+
+        // draw connections (soft light blue)
+        for (let i = 0; i < particles.length; i++) {
+          for (let j = i + 1; j < particles.length; j++) {
+            const dx = particles[i].x - particles[j].x;
+            const dy = particles[i].y - particles[j].y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            if (distance < CONNECT_DISTANCE) {
+              const opacity = 0.2 * (1 - distance / CONNECT_DISTANCE);
+              ctx.beginPath();
+              ctx.moveTo(particles[i].x, particles[i].y);
+              ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.strokeStyle = `rgba(70, 120, 200, ${opacity})`;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+        }
+
+        // draw particles (darker for light bg)
+        for (let p of particles) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(60, 100, 170, 0.5)';
+          ctx.shadowColor = '#3f7bcb';
+          ctx.shadowBlur = 10;
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+
+        requestAnimationFrame(drawParticles);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      });
+      window.addEventListener('mouseleave', () => {
+        mouseX = -1000; mouseY = -1000;
+      });
+
+      resizeCanvas();
+      drawParticles();
+
+      // ----- CLICKABLE SUBMENUS -----
+      const menuItems = document.querySelectorAll('.has-submenu');
+      menuItems.forEach(item => {
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          const targetId = this.dataset.target;
+          const submenu = document.getElementById(targetId);
+          const arrow = this.querySelector('.arrow');
+          submenu.classList.toggle('open');
+          if (arrow) arrow.classList.toggle('rotated');
+        });
+      });
+
+      // ----- AUTO-UPDATING CHARTS (light theme colors) -----
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      const lineCtx = document.getElementById('lineChart').getContext('2d');
+
+      const barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          datasets: [
+            { label: 'Amer', data: [18, 22, 24, 20, 17, 12, 9], backgroundColor: '#3f7bcb' },
+            { label: 'Tasheel', data: [14, 19, 21, 18, 15, 11, 7], backgroundColor: '#e68a5c' },
+            { label: 'Others', data: [9, 12, 14, 11, 13, 8, 5], backgroundColor: '#40b6b6' }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#1e3b58' } } } }
+      });
+
+      const lineChart = new Chart(lineCtx, {
+        type: 'line',
+        data: {
+          labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'],
+          datasets: [
+            { label: 'Total Transactions ($)', data: [5200, 6100, 5850, 7200, 6950, 8100, 7600], borderColor: '#2f6ed4', backgroundColor: 'transparent', tension: 0.2, borderWidth: 3, pointBackgroundColor: '#2f6ed4' },
+            { label: 'Daily Profit ($)', data: [1250, 1480, 1320, 1820, 1700, 2050, 1930], borderColor: '#e68a3d', backgroundColor: 'transparent', tension: 0.2, borderWidth: 3, pointBackgroundColor: '#e68a3d' }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#1e3b58' } } } }
+      });
+
+      function updateCharts() {
+        barChart.data.datasets[0].data = barChart.data.datasets[0].data.map(() => Math.floor(Math.random() * 20 + 8));
+        barChart.data.datasets[1].data = barChart.data.datasets[1].data.map(() => Math.floor(Math.random() * 18 + 5));
+        barChart.data.datasets[2].data = barChart.data.datasets[2].data.map(() => Math.floor(Math.random() * 14 + 3));
+        barChart.update();
+
+        lineChart.data.datasets[0].data = lineChart.data.datasets[0].data.map(() => Math.floor(Math.random() * 5500 + 4000));
+        lineChart.data.datasets[1].data = lineChart.data.datasets[1].data.map(() => Math.floor(Math.random() * 1800 + 1000));
+        lineChart.update();
+      }
+
+      setInterval(updateCharts, 4000);
+    })();
+  </script>
+</body>
+</html>

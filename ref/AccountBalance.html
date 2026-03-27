@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · Account Balance · Payment Mode Balances</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.28;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* Main content */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* Balance container */
+    .balance-container {
+      padding: 8px 28px 28px;
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .page-header h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+
+    /* Total Balance Card */
+    .total-balance-card {
+      background: linear-gradient(135deg, rgba(30, 109, 242, 0.15), rgba(30, 109, 242, 0.05));
+      backdrop-filter: blur(16px);
+      border-radius: 48px;
+      padding: 28px 32px;
+      margin-bottom: 32px;
+      border: 1px solid rgba(255,255,255,0.6);
+      box-shadow: 0 15px 35px -15px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+    .total-balance-label {
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #2f6ed4;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .total-balance-amount {
+      font-size: 3.5rem;
+      font-weight: 800;
+      color: #1f3a60;
+      line-height: 1.2;
+    }
+    .total-balance-currency {
+      font-size: 1.5rem;
+      font-weight: 500;
+      color: #4b6f8f;
+    }
+
+    /* Filter bar */
+    .filter-bar-balance {
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(12px);
+      border-radius: 60px;
+      padding: 0.8rem 1.8rem;
+      margin-bottom: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 1rem;
+      border: 1px solid rgba(255,255,255,0.8);
+    }
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .filter-group label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: #2f5b8a;
+    }
+    .filter-group input {
+      background: white;
+      border: 1px solid #dee4ed;
+      border-radius: 40px;
+      padding: 8px 16px;
+      font-size: 0.9rem;
+    }
+    .btn-primary-sm {
+      background: #1e6df2;
+      border: none;
+      color: white;
+      font-weight: 600;
+      padding: 8px 24px;
+      border-radius: 40px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: 0.2s;
+    }
+    .btn-primary-sm:hover {
+      background: #0f58d4;
+      transform: translateY(-2px);
+    }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid #2f6ed4;
+      color: #2f6ed4;
+      padding: 8px 20px;
+      border-radius: 40px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-outline:hover {
+      background: rgba(47,110,212,0.1);
+    }
+
+    /* Cards grid */
+    .balance-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.8rem;
+      margin-bottom: 2rem;
+    }
+    .balance-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 32px;
+      padding: 1.5rem;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 12px 25px -15px rgba(0,0,0,0.1);
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .balance-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 20px 30px -15px rgba(0,0,0,0.15);
+    }
+    .card-icon {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      color: #2f6ed4;
+    }
+    .card-mode {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      color: #1f3a60;
+    }
+    .card-balance {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin: 0.8rem 0;
+      color: #1e6df2;
+    }
+    .card-sub {
+      font-size: 0.75rem;
+      color: #6f8fae;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.5rem;
+      border-top: 1px solid rgba(0,0,0,0.05);
+      padding-top: 0.8rem;
+    }
+    .edit-initial-btn {
+      background: none;
+      border: none;
+      color: #2f6ed4;
+      cursor: pointer;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .edit-initial-btn:hover {
+      text-decoration: underline;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background: white;
+      border-radius: 48px;
+      padding: 28px;
+      width: 380px;
+      max-width: 90%;
+      box-shadow: 0 20px 35px rgba(0,0,0,0.2);
+    }
+    .modal-content h3 {
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+    .modal-content input, .modal-content select {
+      width: 100%;
+      margin: 12px 0;
+      padding: 12px 18px;
+      border: 1px solid #dee4ed;
+      border-radius: 40px;
+      font-family: inherit;
+    }
+    .modal-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    footer {
+      text-align: right;
+      font-size: 0.7rem;
+      color: #6f7d95;
+      margin-top: 1rem;
+    }
+    @media (max-width: 700px) {
+      .sidebar { width: 240px; }
+      .balance-container { padding: 8px 16px 28px; }
+      .total-balance-amount { font-size: 2.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+  <div class="app-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+      <div class="sidebar-menu">
+        <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item"><i class="fas fa-users"></i> Customers</div>
+        <div class="menu-item has-submenu" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-sales"><div class="submenu"><div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div><div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div></div></div>
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+        <div class="menu-item has-submenu" data-target="sub-acc"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow rotated"></i></div>
+        <div class="submenu-container open" id="sub-acc"><div class="submenu">
+          <div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div>
+          <div class="menu-item"><i class="fas fa-wallet"></i> Expense</div>
+          <div class="menu-item active"><i class="fas fa-chart-line"></i> Account Balance</div>
+        </div></div>
+        <div class="menu-item has-submenu" data-target="sub-hr"><i class="fas fa-users-gear"></i> HR <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-hr"><div class="submenu"><div class="menu-item"><i class="fas fa-id-card"></i> Employees</div></div></div>
+        <div class="menu-item"><i class="fas fa-folder-open"></i> Documents</div>
+      </div>
+    </div>
+
+    <!-- Main balance page -->
+    <div class="main">
+      <div class="top-bar">
+        <div></div>
+        <div class="user-profile">
+          <div class="user-info"><img src="https://i.pravatar.cc/120?u=balance"><span>Michael Chen</span></div>
+          <button class="logout-btn" onclick="alert('Demo logout')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="balance-container">
+        <div class="page-header">
+          <h1><i class="fas fa-wallet"></i> Account Balance</h1>
+          <button id="addPaymentModeBtn" class="btn-primary-sm"><i class="fas fa-plus-circle"></i> Add New Payment Mode</button>
+        </div>
+
+        <!-- Total Balance Card -->
+        <div class="total-balance-card">
+          <div class="total-balance-label">Total Available Balance</div>
+          <div class="total-balance-amount"><span id="totalBalanceAmount">0.00</span> <span class="total-balance-currency">AED</span></div>
+        </div>
+
+        <!-- Date Filter Bar -->
+        <div class="filter-bar-balance">
+          <div class="filter-group">
+            <label><i class="fas fa-calendar-alt"></i> Balance as of date</label>
+            <input type="date" id="balanceDateFilter">
+          </div>
+          <button id="applyDateFilterBtn" class="btn-primary-sm"><i class="fas fa-filter"></i> Apply</button>
+          <button id="resetDateFilterBtn" class="btn-outline"><i class="fas fa-undo-alt"></i> Reset</button>
+          <div style="margin-left: auto; font-size: 0.8rem; color: #2f5b8a;">
+            <i class="fas fa-info-circle"></i> Balance = Initial - Expenses up to selected date
+          </div>
+        </div>
+
+        <!-- Payment Mode Cards Grid -->
+        <div class="balance-cards-grid" id="balanceCardsGrid">
+          <!-- Dynamic cards will be injected here -->
+        </div>
+        <footer>Initial balances can be edited by clicking the edit icon on each card. Expenses are deducted automatically.</footer>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for adding new payment mode -->
+  <div id="newModeModal" class="modal">
+    <div class="modal-content">
+      <h3><i class="fas fa-plus-circle"></i> Add New Payment Mode</h3>
+      <input type="text" id="newModeName" placeholder="Payment mode name (e.g., Cryptocurrency, PayPal)" autocomplete="off">
+      <input type="number" id="newModeInitialBalance" placeholder="Initial balance (AED)" step="0.01" value="0">
+      <div class="modal-buttons">
+        <button id="cancelNewModeBtn" class="btn-outline">Cancel</button>
+        <button id="saveNewModeBtn" class="btn-primary-sm">Add Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for editing initial balance -->
+  <div id="editBalanceModal" class="modal">
+    <div class="modal-content">
+      <h3><i class="fas fa-edit"></i> Edit Initial Balance</h3>
+      <p id="editModeNameDisplay" style="margin-bottom: 8px; font-weight: 500;"></p>
+      <input type="number" id="editInitialBalance" step="0.01" placeholder="Initial balance (AED)">
+      <div class="modal-buttons">
+        <button id="cancelEditBtn" class="btn-outline">Cancel</button>
+        <button id="saveEditBtn" class="btn-primary-sm">Update</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      // ---------- Particle Background ----------
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height, particles = [];
+      const PARTICLE_COUNT = 55;
+      function initParticles() {
+        particles = [];
+        for(let i=0;i<PARTICLE_COUNT;i++) particles.push({ x: Math.random()*width, y: Math.random()*height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 });
+      }
+      function resizeCanvas() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; initParticles(); }
+      function drawParticles() {
+        if(!ctx) return; ctx.clearRect(0,0,width,height);
+        for (let p of particles) { p.x += p.vx; p.y += p.vy; if(p.x<0) p.x=width; if(p.x>width) p.x=0; if(p.y<0) p.y=height; if(p.y>height) p.y=0; }
+        for(let i=0;i<particles.length;i++) for(let j=i+1;j<particles.length;j++) { const dx = particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y, dist=Math.hypot(dx,dy); if(dist<120) { ctx.beginPath(); ctx.moveTo(particles[i].x,particles[i].y); ctx.lineTo(particles[j].x,particles[j].y); ctx.strokeStyle=`rgba(70,130,210,${0.18*(1-dist/120)})`; ctx.lineWidth=1; ctx.stroke(); } }
+        for(let p of particles) { ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.8,0,Math.PI*2); ctx.fillStyle='rgba(70,120,200,0.4)'; ctx.fill(); }
+        requestAnimationFrame(drawParticles);
+      }
+      window.addEventListener('resize', resizeCanvas); resizeCanvas(); drawParticles();
+
+      // Sidebar toggle
+      document.querySelectorAll('.has-submenu').forEach(item=>{
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          const target = document.getElementById(this.dataset.target);
+          const arrow = this.querySelector('.arrow');
+          if(target) target.classList.toggle('open');
+          if(arrow) arrow.classList.toggle('rotated');
+        });
+      });
+      // Other menu items demo alert
+      document.querySelectorAll('.menu-item:not(.has-submenu)').forEach(el=>{
+        if(!el.classList.contains('active')) el.addEventListener('click',()=>alert('Demo: Account Balance page is fully functional.'));
+      });
+
+      // ---------- Data Structures ----------
+      // Payment modes stored as: { name, initialBalance, icon? (derived), lastUpdated? }
+      let paymentModes = [];
+      // Expenses stored separately (from localStorage or sample)
+      let expenses = [];
+
+      // Keys
+      const STORAGE_MODES_KEY = 'eminent_payment_modes';
+      const STORAGE_EXPENSES_KEY = 'eminent_expenses';
+
+      // Default payment modes with initial balances
+      const defaultModes = [
+        { name: 'Cash', initialBalance: 5000 },
+        { name: 'Credit Card', initialBalance: 10000 },
+        { name: 'Bank Transfer', initialBalance: 25000 },
+        { name: 'Digital Wallet', initialBalance: 2000 },
+        { name: 'Cheque', initialBalance: 0 }
+      ];
+
+      // Load data
+      function loadData() {
+        // Load payment modes
+        const storedModes = localStorage.getItem(STORAGE_MODES_KEY);
+        if(storedModes) {
+          paymentModes = JSON.parse(storedModes);
+        } else {
+          paymentModes = [...defaultModes];
+          savePaymentModes();
+        }
+
+        // Load expenses
+        const storedExpenses = localStorage.getItem(STORAGE_EXPENSES_KEY);
+        if(storedExpenses) {
+          expenses = JSON.parse(storedExpenses);
+        } else {
+          // Sample expenses (same as previous pages)
+          expenses = getSampleExpenses();
+          saveExpenses();
+        }
+        // Ensure each expense has amount number
+        expenses = expenses.map(e => ({ ...e, amount: parseFloat(e.amount) }));
+      }
+
+      function getSampleExpenses() {
+        return [
+          { id: 1, date: '2025-03-20', category: 'Office & Supplies', amount: 245.50, paymentMode: 'Credit Card', remark: 'Stationery' },
+          { id: 2, date: '2025-03-22', category: 'Travel', amount: 860.00, paymentMode: 'Bank Transfer', remark: 'Flights' },
+          { id: 3, date: '2025-03-25', category: 'Meals & Entertainment', amount: 134.90, paymentMode: 'Cash', remark: 'Lunch' },
+          { id: 4, date: '2025-03-21', category: 'Software', amount: 59.99, paymentMode: 'Digital Wallet', remark: 'Subscription' },
+          { id: 5, date: '2025-04-02', category: 'Utilities', amount: 450.00, paymentMode: 'Bank Transfer', remark: 'Electricity' },
+          { id: 6, date: '2025-04-05', category: 'Office', amount: 120.00, paymentMode: 'Credit Card', remark: 'Desk' },
+          { id: 7, date: '2025-04-10', category: 'Travel', amount: 320.00, paymentMode: 'Cash', remark: 'Taxi' },
+          { id: 8, date: '2025-04-15', category: 'Entertainment', amount: 89.50, paymentMode: 'Credit Card', remark: 'Dinner' }
+        ];
+      }
+
+      function savePaymentModes() {
+        localStorage.setItem(STORAGE_MODES_KEY, JSON.stringify(paymentModes));
+      }
+
+      function saveExpenses() {
+        localStorage.setItem(STORAGE_EXPENSES_KEY, JSON.stringify(expenses));
+      }
+
+      // Helper: get expenses up to a certain date (YYYY-MM-DD)
+      function getExpensesUpToDate(dateStr) {
+        if (!dateStr) return expenses;
+        return expenses.filter(exp => exp.date <= dateStr);
+      }
+
+      // Calculate current balance for a payment mode given a cutoff date
+      function calculateBalance(modeName, cutoffDate) {
+        const mode = paymentModes.find(m => m.name === modeName);
+        if (!mode) return 0;
+        const initial = mode.initialBalance;
+        const relevantExpenses = getExpensesUpToDate(cutoffDate).filter(exp => exp.paymentMode === modeName);
+        const totalSpent = relevantExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+        return initial - totalSpent;
+      }
+
+      // Get total balance across all modes for cutoff date
+      function getTotalBalance(cutoffDate) {
+        let total = 0;
+        paymentModes.forEach(mode => {
+          total += calculateBalance(mode.name, cutoffDate);
+        });
+        return total;
+      }
+
+      // Render all cards and total balance
+      let currentCutoffDate = null; // will be set from date picker
+
+      function renderBalance() {
+        const cutoffDate = currentCutoffDate;
+        const grid = document.getElementById('balanceCardsGrid');
+        if (!grid) return;
+
+        if (paymentModes.length === 0) {
+          grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3rem;">No payment modes. Click "Add New Payment Mode" to get started.</div>';
+          document.getElementById('totalBalanceAmount').innerText = '0.00';
+          return;
+        }
+
+        let totalBalance = 0;
+        let cardsHtml = '';
+        paymentModes.forEach(mode => {
+          const balance = calculateBalance(mode.name, cutoffDate);
+          totalBalance += balance;
+          // Determine icon based on mode name
+          let iconClass = 'fa-credit-card';
+          const lowerName = mode.name.toLowerCase();
+          if (lowerName.includes('cash')) iconClass = 'fa-money-bill-wave';
+          else if (lowerName.includes('credit')) iconClass = 'fa-credit-card';
+          else if (lowerName.includes('bank')) iconClass = 'fa-university';
+          else if (lowerName.includes('digital') || lowerName.includes('wallet')) iconClass = 'fa-mobile-alt';
+          else if (lowerName.includes('cheque')) iconClass = 'fa-file-invoice';
+          else iconClass = 'fa-wallet';
+
+          cardsHtml += `
+            <div class="balance-card" data-mode="${escapeHtml(mode.name)}">
+              <div class="card-icon"><i class="fas ${iconClass}"></i></div>
+              <div class="card-mode">${escapeHtml(mode.name)}</div>
+              <div class="card-balance">${balance.toFixed(2)} AED</div>
+              <div class="card-sub">
+                <span>Initial: ${mode.initialBalance.toFixed(2)} AED</span>
+                <button class="edit-initial-btn" data-mode="${escapeHtml(mode.name)}"><i class="fas fa-pen"></i> Edit</button>
+              </div>
+            </div>
+          `;
+        });
+        grid.innerHTML = cardsHtml;
+        document.getElementById('totalBalanceAmount').innerText = totalBalance.toFixed(2);
+
+        // Attach edit event listeners to each edit button
+        document.querySelectorAll('.edit-initial-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const modeName = btn.getAttribute('data-mode');
+            openEditModal(modeName);
+          });
+        });
+      }
+
+      function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, function(m){ if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+
+      // Modal for adding new mode
+      const newModeModal = document.getElementById('newModeModal');
+      const addModeBtn = document.getElementById('addPaymentModeBtn');
+      const cancelNewMode = document.getElementById('cancelNewModeBtn');
+      const saveNewMode = document.getElementById('saveNewModeBtn');
+      const newModeName = document.getElementById('newModeName');
+      const newModeInitialBalance = document.getElementById('newModeInitialBalance');
+
+      addModeBtn.addEventListener('click', () => {
+        newModeModal.style.display = 'flex';
+        newModeName.value = '';
+        newModeInitialBalance.value = '0';
+      });
+      cancelNewMode.addEventListener('click', () => newModeModal.style.display = 'none');
+      saveNewMode.addEventListener('click', () => {
+        let name = newModeName.value.trim();
+        if (!name) { alert('Please enter a payment mode name'); return; }
+        // Check for duplicate
+        if (paymentModes.some(m => m.name.toLowerCase() === name.toLowerCase())) {
+          alert('A payment mode with this name already exists.');
+          return;
+        }
+        let initial = parseFloat(newModeInitialBalance.value);
+        if (isNaN(initial)) initial = 0;
+        paymentModes.push({ name: name, initialBalance: initial });
+        savePaymentModes();
+        newModeModal.style.display = 'none';
+        renderBalance();
+      });
+
+      // Edit initial balance modal
+      const editModal = document.getElementById('editBalanceModal');
+      const editModeNameDisplay = document.getElementById('editModeNameDisplay');
+      const editInitialBalance = document.getElementById('editInitialBalance');
+      const cancelEditBtn = document.getElementById('cancelEditBtn');
+      const saveEditBtn = document.getElementById('saveEditBtn');
+      let editingModeName = null;
+
+      function openEditModal(modeName) {
+        const mode = paymentModes.find(m => m.name === modeName);
+        if (!mode) return;
+        editingModeName = modeName;
+        editModeNameDisplay.innerText = `Mode: ${modeName}`;
+        editInitialBalance.value = mode.initialBalance;
+        editModal.style.display = 'flex';
+      }
+      cancelEditBtn.addEventListener('click', () => {
+        editModal.style.display = 'none';
+        editingModeName = null;
+      });
+      saveEditBtn.addEventListener('click', () => {
+        if (!editingModeName) return;
+        const newBalance = parseFloat(editInitialBalance.value);
+        if (isNaN(newBalance)) { alert('Please enter a valid number'); return; }
+        const modeIndex = paymentModes.findIndex(m => m.name === editingModeName);
+        if (modeIndex !== -1) {
+          paymentModes[modeIndex].initialBalance = newBalance;
+          savePaymentModes();
+          renderBalance();
+        }
+        editModal.style.display = 'none';
+        editingModeName = null;
+      });
+
+      // Date filter logic
+      const balanceDateFilter = document.getElementById('balanceDateFilter');
+      const applyDateFilterBtn = document.getElementById('applyDateFilterBtn');
+      const resetDateFilterBtn = document.getElementById('resetDateFilterBtn');
+
+      // Set default date to today
+      const todayStr = new Date().toISOString().slice(0,10);
+      balanceDateFilter.value = todayStr;
+
+      function applyDateFilter() {
+        const selectedDate = balanceDateFilter.value;
+        if (selectedDate) {
+          currentCutoffDate = selectedDate;
+        } else {
+          currentCutoffDate = null;
+        }
+        renderBalance();
+      }
+      function resetDateFilter() {
+        balanceDateFilter.value = '';
+        currentCutoffDate = null;
+        renderBalance();
+      }
+      applyDateFilterBtn.addEventListener('click', applyDateFilter);
+      resetDateFilterBtn.addEventListener('click', resetDateFilter);
+
+      // Listen for storage changes from expense page (if user adds expenses elsewhere)
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_EXPENSES_KEY) {
+          loadData();
+          renderBalance();
+        } else if (e.key === STORAGE_MODES_KEY) {
+          loadData();
+          renderBalance();
+        }
+      });
+
+      // Also sync if any local updates happen within this page (like adding expense via expense page) – we'll re-fetch
+      // We'll also set up a periodic check? Not needed; we can just reload on page focus? But simple: re-fetch when user clicks refresh? 
+      // For demo, we'll also add a small interval? Not necessary. But we can add a visibility change listener.
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          loadData();
+          renderBalance();
+        }
+      });
+
+      // Initial load
+      loadData();
+      // Default cutoff is today? Actually we set currentCutoffDate = null initially, so it shows all expenses (unlimited). That's fine.
+      // But we want to optionally show as of today if date picker has a value? We'll default to null (all expenses)
+      currentCutoffDate = null;
+      renderBalance();
+    })();
+  </script>
+  <style>
+    .arrow.rotated { transform: rotate(90deg); }
+    .edit-initial-btn { background: none; border: none; color: #2f6ed4; cursor: pointer; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px; }
+    .edit-initial-btn:hover { text-decoration: underline; }
+  </style>
+</body>
+</html>

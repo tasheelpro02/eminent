@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Eminent · Expense Pro · Categories + Attachments + Export</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <!-- PDF Generation: jsPDF + autoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.28;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* SIDEBAR (same as original theme) */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* MAIN CONTENT */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* expense container */
+    .expense-container {
+      padding: 8px 28px 28px;
+      position: relative;
+      min-height: calc(100vh - 100px);
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .page-header h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+    .total-badge {
+      background: white;
+      border-radius: 60px;
+      padding: 8px 22px;
+      font-weight: 600;
+      color: #1f6e43;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .expense-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 48px;
+      padding: 28px 32px;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 20px 40px -20px rgba(0,30,60,0.2);
+      margin-bottom: 30px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 1.8rem;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .input-group label {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #1f4870;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .category-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .category-row select {
+      flex: 1;
+    }
+    .add-cat-btn {
+      background: #eef2ff;
+      border: 1px solid #cbddee;
+      border-radius: 40px;
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: 0.2s;
+      color: #1e6df2;
+    }
+    .add-cat-btn:hover { background: white; transform: scale(1.02); }
+
+    input, select, textarea {
+      background: white;
+      border: 1px solid #dee4ed;
+      border-radius: 28px;
+      padding: 12px 18px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      color: #111e2e;
+      transition: all 0.2s;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: #2f6ed4;
+      box-shadow: 0 0 0 3px rgba(47,110,212,0.15);
+    }
+    .btn-primary {
+      background: #1e6df2;
+      border: none;
+      color: white;
+      font-weight: 600;
+      padding: 12px 24px;
+      border-radius: 40px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+      font-size: 0.9rem;
+    }
+    .btn-primary:hover { background: #0f58d4; transform: translateY(-2px); }
+    .btn-secondary {
+      background: rgba(255,255,240,0.9);
+      border: 1px solid #cddae9;
+      color: #2c4c7c;
+      font-weight: 500;
+      padding: 12px 22px;
+      border-radius: 40px;
+      cursor: pointer;
+    }
+    .filter-bar-advanced {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      align-items: flex-end;
+      margin-bottom: 25px;
+      background: rgba(255,255,255,0.6);
+      padding: 1rem 1.5rem;
+      border-radius: 48px;
+    }
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 150px;
+    }
+    .filter-group label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .filter-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .export-btn {
+      background: white;
+      border: 1px solid #2f6ed4;
+      padding: 8px 18px;
+      border-radius: 40px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .export-btn:hover { background: #eef5ff; }
+    .expense-table-wrapper {
+      overflow-x: auto;
+      border-radius: 28px;
+      border: 1px solid #e2e8f0;
+      background: white;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.02);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 1100px;
+    }
+    th {
+      background: #f1f5f9;
+      color: #15345e;
+      font-weight: 600;
+      padding: 1rem 0.8rem;
+      text-align: left;
+      border-bottom: 2px solid #cdddec;
+    }
+    td {
+      padding: 1rem 0.8rem;
+      border-bottom: 1px solid #e9eef3;
+      color: #1f2c40;
+      vertical-align: middle;
+    }
+    .amount-cell { font-weight: 600; color: #116b3f; }
+    .delete-btn, .view-attach-btn {
+      background: none;
+      border: none;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 30px;
+      transition: 0.1s;
+    }
+    .delete-btn { color: #b91c1c; }
+    .delete-btn:hover { background: #ffefef; }
+    .view-attach-btn { color: #1e6df2; }
+    .view-attach-btn:hover { background: #eef2ff; }
+    .empty-row td { text-align: center; padding: 2rem; color: #6f85a2; font-style: italic; }
+    .badge-payment { background: #eef2fa; border-radius: 30px; padding: 4px 12px; font-size: 0.75rem; font-weight: 500; display: inline-block; }
+    footer { margin-top: 1rem; text-align: right; font-size: 0.75rem; color: #6f7d95; }
+    .modal {
+      display: none; position: fixed; top:0; left:0; width:100%; height:100%;
+      background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 1000;
+      justify-content: center; align-items: center;
+    }
+    .modal-content {
+      background: white; border-radius: 48px; padding: 28px; width: 340px;
+      box-shadow: 0 20px 35px rgba(0,0,0,0.2);
+    }
+    .modal-content input { width: 100%; margin: 15px 0; }
+    @media (max-width: 700px) { .sidebar { width: 240px; } }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+  <div class="app-container">
+    <!-- SIDEBAR (Expense active) -->
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+      <div class="sidebar-menu">
+        <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item"><i class="fas fa-users"></i> Customers</div>
+        <div class="menu-item has-submenu" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-sales"><div class="submenu"><div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div><div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div></div></div>
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+        <div class="menu-item has-submenu" data-target="sub-acc" id="accParent"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow rotated"></i></div>
+        <div class="submenu-container open" id="sub-acc"><div class="submenu">
+          <div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div>
+          <div class="menu-item active" id="expenseMenuItem"><i class="fas fa-wallet"></i> Expense</div>
+          <div class="menu-item"><i class="fas fa-calculator"></i> Taxes</div>
+        </div></div>
+        <div class="menu-item has-submenu" data-target="sub-hr"><i class="fas fa-users-gear"></i> HR <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-hr"><div class="submenu"><div class="menu-item"><i class="fas fa-id-card"></i> Employees</div></div></div>
+        <div class="menu-item"><i class="fas fa-folder-open"></i> Documents</div>
+      </div>
+    </div>
+
+    <!-- MAIN EXPENSE PAGE -->
+    <div class="main">
+      <div class="top-bar">
+        <div></div> <!-- spacer -->
+        <div class="user-profile">
+          <div class="user-info"><img src="https://i.pravatar.cc/120?u=eminent123"><span>Michael Chen</span></div>
+          <button class="logout-btn" onclick="alert('Demo logout')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="expense-container">
+        <div class="page-header">
+          <h1><i class="fas fa-wallet"></i> Expense Manager</h1>
+          <div class="total-badge" id="totalExpensesDisplay"><i class="fas fa-coins"></i> Total: AED 0.00</div>
+        </div>
+
+        <!-- ADD EXPENSE CARD (with categories + attachment) -->
+        <div class="expense-card">
+          <h3 style="margin-bottom: 1rem;"><i class="fas fa-plus-circle"></i> New expense</h3>
+          <div class="form-grid">
+            <div class="input-group">
+              <label><i class="fas fa-tag"></i> Amount (AED)*</label>
+              <input type="number" id="expenseAmount" placeholder="0.00" step="0.01">
+            </div>
+            <div class="input-group">
+              <label><i class="fas fa-layer-group"></i> Category</label>
+              <div class="category-row">
+                <select id="expenseCategory"></select>
+                <button type="button" id="addCategoryBtn" class="add-cat-btn" title="Add new category"><i class="fas fa-plus"></i></button>
+              </div>
+            </div>
+            <div class="input-group">
+              <label><i class="fas fa-credit-card"></i> Payment mode</label>
+              <select id="expensePaymentMode">
+                <option value="Cash">💵 Cash</option>
+                <option value="Credit Card">💳 Credit Card</option>
+                <option value="Bank Transfer">🏦 Bank Transfer</option>
+                <option value="Digital Wallet">📱 Digital Wallet</option>
+                <option value="Cheque">📝 Cheque</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label><i class="fas fa-calendar-alt"></i> Date</label>
+              <input type="date" id="expenseDate">
+            </div>
+            <div class="input-group">
+              <label><i class="fas fa-paperclip"></i> Attachment (file)</label>
+              <input type="file" id="expenseAttachment">
+            </div>
+            <div class="input-group" style="grid-column: span 2;">
+              <label><i class="fas fa-comment-dots"></i> Remark</label>
+              <textarea rows="2" id="expenseRemark" placeholder="Details, vendor, etc."></textarea>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 15px;">
+            <button class="btn-primary" id="addExpenseBtn"><i class="fas fa-save"></i> Add Expense</button>
+            <button class="btn-secondary" id="resetFormBtn"><i class="fas fa-undo-alt"></i> Reset</button>
+          </div>
+        </div>
+
+        <!-- ADVANCED FILTERS + EXPORT BUTTONS -->
+        <div class="expense-card" style="padding: 20px 28px;">
+          <div class="filter-bar-advanced">
+            <div class="filter-group">
+              <label><i class="fas fa-search"></i> Text search</label>
+              <input type="text" id="textSearchFilter" placeholder="Remark / category / mode">
+            </div>
+            <div class="filter-group">
+              <label><i class="fas fa-tags"></i> Category</label>
+              <select id="filterCategory"></select>
+            </div>
+            <div class="filter-group">
+              <label><i class="fas fa-credit-card"></i> Payment</label>
+              <select id="filterPaymentMode">
+                <option value="ALL">All modes</option>
+                <option value="Cash">Cash</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Digital Wallet">Digital Wallet</option>
+                <option value="Cheque">Cheque</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label><i class="fas fa-calendar-week"></i> From date</label>
+              <input type="date" id="filterDateFrom">
+            </div>
+            <div class="filter-group">
+              <label><i class="fas fa-calendar-week"></i> To date</label>
+              <input type="date" id="filterDateTo">
+            </div>
+            <div class="filter-actions">
+              <button id="clearFiltersBtn" class="btn-secondary" style="padding: 8px 16px;"><i class="fas fa-times"></i> Clear</button>
+              <button id="exportExcelBtn" class="export-btn"><i class="fas fa-file-excel"></i> Excel</button>
+              <button id="exportPdfBtn" class="export-btn"><i class="fas fa-file-pdf"></i> PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- EXPENSE TABLE -->
+        <div class="expense-card">
+          <div class="expense-table-wrapper">
+            <table id="expenseTable">
+              <thead>
+                <tr><th>Date</th><th>Category</th><th>Amount (AED)</th><th>Payment</th><th>Remark</th><th>Attachment</th><th style="width:60px">Action</th></tr>
+              </thead>
+              <tbody id="expenseTableBody"></tbody>
+            </table>
+          </div>
+          <footer id="expenseCounterFooter"></footer>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for new category -->
+  <div id="categoryModal" class="modal">
+    <div class="modal-content">
+      <h3>New Category</h3>
+      <input type="text" id="newCategoryName" placeholder="e.g., Marketing, Travel">
+      <div style="display: flex; gap: 12px; justify-content: flex-end;">
+        <button id="modalCancelBtn" class="btn-secondary">Cancel</button>
+        <button id="modalSaveBtn" class="btn-primary">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      // ---------- PARTICLE BACKGROUND (unchanged) ----------
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height, particles = [];
+      const PARTICLE_COUNT = 55;
+      function initParticles() { particles = []; for(let i=0;i<PARTICLE_COUNT;i++) particles.push({ x: Math.random()*width, y: Math.random()*height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 }); }
+      function resizeCanvas() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; initParticles(); }
+      function drawParticles() { if(!ctx) return; ctx.clearRect(0,0,width,height); for (let p of particles) { p.x += p.vx; p.y += p.vy; if(p.x<0) p.x=width; if(p.x>width) p.x=0; if(p.y<0) p.y=height; if(p.y>height) p.y=0; } for(let i=0;i<particles.length;i++) for(let j=i+1;j<particles.length;j++) { const dx = particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y, dist=Math.hypot(dx,dy); if(dist<120) { ctx.beginPath(); ctx.moveTo(particles[i].x,particles[i].y); ctx.lineTo(particles[j].x,particles[j].y); ctx.strokeStyle=`rgba(70,130,210,${0.18*(1-dist/120)})`; ctx.lineWidth=1; ctx.stroke(); } } for(let p of particles) { ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.8,0,Math.PI*2); ctx.fillStyle='rgba(70,120,200,0.4)'; ctx.fill(); } requestAnimationFrame(drawParticles); }
+      window.addEventListener('resize', resizeCanvas); resizeCanvas(); drawParticles();
+
+      // ---------- SIDEBAR INTERACTIONS ----------
+      document.querySelectorAll('.has-submenu').forEach(item=>{ item.addEventListener('click',function(e){ e.preventDefault(); const target=document.getElementById(this.dataset.target); const arrow=this.querySelector('.arrow'); if(target) target.classList.toggle('open'); if(arrow) arrow.classList.toggle('rotated'); }); });
+      document.querySelectorAll('.menu-item:not(.has-submenu)').forEach(el=>{ if(el.id!=='expenseMenuItem') el.addEventListener('click',()=>alert('Demo: Expense page is fully functional.')); });
+
+      // ---------- DATA MODEL ----------
+      let expenses = [];                // each: { id, date, category, amount, paymentMode, remark, attachmentName, attachmentDataURL }
+      let customCategories = ['Office & Supplies','Travel','Meals & Entertainment','Utilities','Software & Subscription','Rent','Miscellaneous'];
+      
+      // Helper: today YYYY-MM-DD
+      const today = new Date().toISOString().slice(0,10);
+      // Sample data with attachments placeholder
+      const sampleExpenses = [
+        { id: Date.now()+1, date: '2025-03-20', category: 'Office & Supplies', amount: 245.50, paymentMode: 'Credit Card', remark: 'Printer toner + stationery', attachmentName: '', attachmentDataURL: '' },
+        { id: Date.now()+2, date: '2025-03-22', category: 'Travel', amount: 860.00, paymentMode: 'Bank Transfer', remark: 'Flight tickets', attachmentName: '', attachmentDataURL: '' },
+        { id: Date.now()+3, date: today, category: 'Meals & Entertainment', amount: 134.90, paymentMode: 'Cash', remark: 'Client lunch', attachmentName: '', attachmentDataURL: '' },
+        { id: Date.now()+4, date: '2025-03-21', category: 'Software & Subscription', amount: 59.99, paymentMode: 'Digital Wallet', remark: 'Adobe CC', attachmentName: 'invoice.pdf', attachmentDataURL: '' }
+      ];
+      expenses.push(...sampleExpenses);
+
+      // DOM elements
+      const expenseCategorySelect = document.getElementById('expenseCategory');
+      const filterCategorySelect = document.getElementById('filterCategory');
+      const expenseAmount = document.getElementById('expenseAmount');
+      const expensePaymentMode = document.getElementById('expensePaymentMode');
+      const expenseDate = document.getElementById('expenseDate');
+      const expenseRemark = document.getElementById('expenseRemark');
+      const expenseAttachment = document.getElementById('expenseAttachment');
+      const addBtn = document.getElementById('addExpenseBtn');
+      const resetBtn = document.getElementById('resetFormBtn');
+      const tbody = document.getElementById('expenseTableBody');
+      const totalDisplay = document.getElementById('totalExpensesDisplay');
+      const footerSpan = document.getElementById('expenseCounterFooter');
+      // filter inputs
+      const textSearch = document.getElementById('textSearchFilter');
+      const filterCategory = document.getElementById('filterCategory');
+      const filterPaymentMode = document.getElementById('filterPaymentMode');
+      const filterDateFrom = document.getElementById('filterDateFrom');
+      const filterDateTo = document.getElementById('filterDateTo');
+      const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+      const exportExcelBtn = document.getElementById('exportExcelBtn');
+      const exportPdfBtn = document.getElementById('exportPdfBtn');
+      
+      // populate category dropdowns
+      function updateCategoryDropdowns() {
+        const optionsHtml = customCategories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+        expenseCategorySelect.innerHTML = optionsHtml;
+        filterCategorySelect.innerHTML = '<option value="ALL">All categories</option>' + optionsHtml;
+      }
+      
+      // add new category via modal
+      const modal = document.getElementById('categoryModal');
+      const newCatInput = document.getElementById('newCategoryName');
+      const modalSave = document.getElementById('modalSaveBtn');
+      const modalCancel = document.getElementById('modalCancelBtn');
+      document.getElementById('addCategoryBtn').addEventListener('click', ()=>{
+        modal.style.display = 'flex';
+        newCatInput.value = '';
+      });
+      modalCancel.addEventListener('click', ()=> modal.style.display = 'none');
+      modalSave.addEventListener('click', ()=>{
+        let newCat = newCatInput.value.trim();
+        if(newCat && !customCategories.includes(newCat)) {
+          customCategories.push(newCat);
+          updateCategoryDropdowns();
+          modal.style.display = 'none';
+          renderExpenses(); // refresh filter dropdown shows new cat
+        } else if(customCategories.includes(newCat)) alert('Category already exists');
+        else alert('Please enter a valid category name');
+      });
+      
+      // Helper format
+      const formatAED = (val) => val.toFixed(2);
+      function getFilteredExpenses() {
+        let filtered = [...expenses];
+        const search = textSearch.value.toLowerCase();
+        if(search) filtered = filtered.filter(e => e.remark.toLowerCase().includes(search) || e.category.toLowerCase().includes(search) || e.paymentMode.toLowerCase().includes(search) || e.amount.toString().includes(search));
+        const catVal = filterCategory.value;
+        if(catVal !== 'ALL') filtered = filtered.filter(e => e.category === catVal);
+        const payVal = filterPaymentMode.value;
+        if(payVal !== 'ALL') filtered = filtered.filter(e => e.paymentMode === payVal);
+        const fromDate = filterDateFrom.value;
+        if(fromDate) filtered = filtered.filter(e => e.date >= fromDate);
+        const toDate = filterDateTo.value;
+        if(toDate) filtered = filtered.filter(e => e.date <= toDate);
+        return filtered;
+      }
+      
+      function renderExpenses() {
+        const filtered = getFilteredExpenses();
+        let total = 0;
+        if(filtered.length === 0) {
+          tbody.innerHTML = `<tr class="empty-row"><td colspan="7">✨ No expenses match the filters. Add a new expense. ✨</td></tr>`;
+          totalDisplay.innerHTML = `<i class="fas fa-coins"></i> Total: AED 0.00`;
+          footerSpan.innerHTML = `0 entries · AED 0.00`;
+          return;
+        }
+        let rows = '';
+        filtered.forEach(exp => {
+          total += exp.amount;
+          const attachHtml = exp.attachmentName ? 
+            `<button class="view-attach-btn" data-attach="${exp.id}" title="${exp.attachmentName}"><i class="fas fa-paperclip"></i> ${exp.attachmentName.substring(0,12)}</button>` : 
+            `<span style="color:#a0b2c6;">—</span>`;
+          rows += `<tr>
+            <td>${exp.date}</td>
+            <td><span class="badge-payment">${escapeHtml(exp.category)}</span></td>
+            <td class="amount-cell">AED ${formatAED(exp.amount)}</td>
+            <td><i class="fas ${getPaymentIcon(exp.paymentMode)}"></i> ${escapeHtml(exp.paymentMode)}</td>
+            <td style="max-width:200px; white-space:normal;">${escapeHtml(exp.remark) || '—'}</td>
+            <td>${attachHtml}</td>
+            <td><button class="delete-btn" data-id="${exp.id}"><i class="fas fa-trash-can"></i></button></td>
+          </tr>`;
+        });
+        tbody.innerHTML = rows;
+        totalDisplay.innerHTML = `<i class="fas fa-coins"></i> Total: AED ${formatAED(total)}`;
+        footerSpan.innerHTML = `${filtered.length} of ${expenses.length} entries · total AED ${formatAED(total)}`;
+        // attach delete events
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const id = parseInt(btn.dataset.id);
+            expenses = expenses.filter(exp => exp.id !== id);
+            renderExpenses();
+          });
+        });
+        // attach view attachment events (if dataURL exists)
+        document.querySelectorAll('.view-attach-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const id = parseInt(btn.dataset.attach);
+            const expense = expenses.find(e => e.id === id);
+            if(expense && expense.attachmentDataURL) {
+              const link = document.createElement('a');
+              link.href = expense.attachmentDataURL;
+              link.download = expense.attachmentName || 'attachment';
+              link.click();
+            } else if(expense && expense.attachmentName) {
+              alert(`Attachment: ${expense.attachmentName} (data not persisted, re-upload to view)`);
+            } else {
+              alert('No file attached');
+            }
+          });
+        });
+      }
+      
+      function getPaymentIcon(mode) {
+        if(mode === 'Cash') return 'fa-money-bill-wave';
+        if(mode === 'Credit Card') return 'fa-credit-card';
+        if(mode === 'Bank Transfer') return 'fa-university';
+        if(mode === 'Digital Wallet') return 'fa-mobile-alt';
+        if(mode === 'Cheque') return 'fa-file-invoice';
+        return 'fa-hand-holding-usd';
+      }
+      function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, function(m){ if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+      
+      // Add expense with attachment (store as dataURL)
+      function addExpense(amount, category, paymentMode, date, remark, file) {
+        if(isNaN(amount) || amount <= 0) { alert('Valid amount required'); return false; }
+        if(!date) { alert('Date required'); return false; }
+        const newId = Date.now();
+        let attachmentName = '';
+        let attachmentDataURL = '';
+        if(file) {
+          attachmentName = file.name;
+          // Use FileReader to store dataURL (demo)
+          const reader = new FileReader();
+          reader.onload = function(e) {
+            attachmentDataURL = e.target.result;
+            finalizeAdd(newId, amount, category, paymentMode, date, remark, attachmentName, attachmentDataURL);
+          };
+          reader.readAsDataURL(file);
+          return true; // async finalize will render
+        } else {
+          finalizeAdd(newId, amount, category, paymentMode, date, remark, '', '');
+          return true;
+        }
+        function finalizeAdd(id, amt, cat, pay, dt, rem, attachName, attachURL) {
+          expenses.push({ id, date: dt, category: cat, amount: amt, paymentMode: pay, remark: rem.trim() || '-', attachmentName: attachName, attachmentDataURL: attachURL });
+          renderExpenses();
+        }
+        return true;
+      }
+      
+      // event listeners
+      addBtn.addEventListener('click', ()=>{
+        const amount = parseFloat(expenseAmount.value);
+        const category = expenseCategorySelect.value;
+        const payment = expensePaymentMode.value;
+        const date = expenseDate.value;
+        const remark = expenseRemark.value;
+        const file = expenseAttachment.files[0];
+        if(addExpense(amount, category, payment, date, remark, file)) {
+          expenseAmount.value = '';
+          expenseRemark.value = '';
+          expenseAttachment.value = '';
+          if(!date) expenseDate.value = today;
+        }
+      });
+      resetBtn.addEventListener('click', ()=>{
+        expenseAmount.value = '';
+        expenseCategorySelect.selectedIndex = 0;
+        expensePaymentMode.selectedIndex = 0;
+        expenseDate.value = today;
+        expenseRemark.value = '';
+        expenseAttachment.value = '';
+      });
+      [textSearch, filterCategory, filterPaymentMode, filterDateFrom, filterDateTo].forEach(el => el.addEventListener('input', ()=> renderExpenses()));
+      clearFiltersBtn.addEventListener('click', ()=>{
+        textSearch.value = '';
+        filterCategory.value = 'ALL';
+        filterPaymentMode.value = 'ALL';
+        filterDateFrom.value = '';
+        filterDateTo.value = '';
+        renderExpenses();
+      });
+      
+      // EXCEL EXPORT (sheetjs)
+      exportExcelBtn.addEventListener('click', ()=>{
+        const filtered = getFilteredExpenses();
+        if(filtered.length === 0) { alert('No data to export'); return; }
+        const sheetData = [['Date','Category','Amount (AED)','Payment Mode','Remark','Attachment']];
+        filtered.forEach(exp => {
+          sheetData.push([exp.date, exp.category, exp.amount, exp.paymentMode, exp.remark, exp.attachmentName || '']);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(sheetData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Expenses');
+        XLSX.writeFile(wb, `expenses_${new Date().toISOString().slice(0,19)}.xlsx`);
+      });
+      
+      // PDF EXPORT (jsPDF)
+      exportPdfBtn.addEventListener('click', async ()=>{
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm' });
+        const filtered = getFilteredExpenses();
+        if(filtered.length === 0) { alert('No data for PDF'); return; }
+        const tableData = filtered.map(exp => [exp.date, exp.category, exp.amount.toFixed(2), exp.paymentMode, exp.remark.substring(0,50), exp.attachmentName || '']);
+        doc.autoTable({
+          head: [['Date','Category','Amount (AED)','Payment','Remark','Attachment']],
+          body: tableData,
+          theme: 'striped',
+          headStyles: { fillColor: [47,110,212], textColor: 255 },
+          margin: { top: 20 },
+        });
+        doc.text('Expense Report - Filtered View', 14, 12);
+        doc.save(`expenses_${new Date().toISOString().slice(0,10)}.pdf`);
+      });
+      
+      // initial setup
+      expenseDate.value = today;
+      updateCategoryDropdowns();
+      renderExpenses();
+    })();
+  </script>
+</body>
+</html>

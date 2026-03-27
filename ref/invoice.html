@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · Invoices · Management</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.25;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* ----- SIDEBAR (light glass) ----- */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* ----- MAIN CONTENT ----- */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      background: rgba(255,255,255,0.8);
+      border-radius: 40px;
+      padding: 6px 16px;
+      border: 1px solid rgba(0,0,0,0.06);
+      width: 280px;
+    }
+    .search-wrapper i { color: #6a7f9f; margin-right: 10px; }
+    .search-wrapper input {
+      border: none; background: transparent; outline: none; width: 100%;
+      color: #1e3b5c;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* Invoices container */
+    .invoices-container {
+      padding: 8px 28px 28px;
+      position: relative;
+      min-height: calc(100vh - 100px);
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .page-header h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 16px;
+    }
+
+    .new-invoice-btn {
+      background: white;
+      border: 1px solid #2f6ed4;
+      color: #2f6ed4;
+      padding: 12px 28px;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0,40,80,0.08);
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .new-invoice-btn:hover {
+      background: #eef5ff;
+      transform: scale(1.02);
+    }
+
+    /* glass card */
+    .invoices-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 48px;
+      padding: 28px 32px;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 20px 40px -20px rgba(0,30,60,0.2);
+      margin-bottom: 30px;
+    }
+
+    /* filter bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      background: #f8fafd;
+      padding: 0.9rem 1.8rem;
+      border-radius: 60px;
+      border: 1px solid #dde3ed;
+    }
+    .filter-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      color: #1e2f44;
+    }
+    .filter-label i {
+      font-size: 1.2rem;
+      color: #1e6df2;
+    }
+    .filter-bar input, .filter-bar select {
+      background: white;
+      border: 1px solid #cbd5e1;
+      border-radius: 40px;
+      padding: 0.6rem 1.5rem;
+      font-size: 0.9rem;
+      color: #0f1e32;
+      min-width: 180px;
+    }
+    .stats {
+      margin-left: auto;
+      font-size: 0.9rem;
+      background: #e6edf9;
+      padding: 0.35rem 1rem;
+      border-radius: 40px;
+      color: #15345e;
+      font-weight: 500;
+    }
+
+    /* table */
+    .table-wrapper {
+      overflow-x: auto;
+      border-radius: 28px;
+      border: 1px solid #e2e8f0;
+      background: white;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.02);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      min-width: 1000px;
+    }
+    th {
+      background: #f1f5f9;
+      color: #15345e;
+      font-weight: 600;
+      padding: 1rem 1rem;
+      text-align: left;
+      border-bottom: 2px solid #cdddec;
+    }
+    td {
+      padding: 1rem 1rem;
+      border-bottom: 1px solid #e9eef3;
+      color: #1f2c40;
+      vertical-align: middle;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    tbody tr:hover {
+      background: #f5f9ff;
+      transition: 0.1s;
+    }
+
+    /* status badges */
+    .status-badge {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      border-radius: 40px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      min-width: 85px;
+    }
+    .status-paid {
+      background: #e0f2e9;
+      color: #146c43;
+    }
+    .status-pending {
+      background: #fff3e0;
+      color: #b45f06;
+    }
+    .status-cancelled {
+      background: #ffe6e6;
+      color: #b91c1c;
+    }
+
+    /* action buttons */
+    .action-btns {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .action-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 40px;
+      transition: 0.2s;
+      width: 32px;
+      color: #4a627a;
+    }
+    .action-btn.view-btn:hover { background: #e3f0ff; color: #1e6df2; }
+    .action-btn.edit-btn:hover { background: #eef2fa; color: #2c6e9e; }
+    .action-btn.delete-btn:hover { background: #ffe6ec; color: #dc3545; }
+    .action-btn.download-btn:hover { background: #e6f7ec; color: #198754; }
+
+    .no-data {
+      text-align: center;
+      padding: 3rem;
+      color: #667c99;
+      font-style: italic;
+    }
+    footer {
+      margin-top: 1rem;
+      display: flex;
+      justify-content: flex-end;
+      color: #546e86;
+      font-size: 0.8rem;
+    }
+    .arrow.rotated { transform: rotate(90deg); }
+  </style>
+</head>
+<body>
+<canvas id="particle-canvas"></canvas>
+
+<div class="app-container">
+  <!-- SIDEBAR: active Invoice under Sales -->
+  <div class="sidebar">
+    <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+    <div class="sidebar-menu">
+      <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+      <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+      <div class="menu-item"><i class="fas fa-users"></i> Customers</div>
+      <!-- Sales sub open, Invoice active -->
+      <div class="menu-item has-submenu active" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow rotated"></i></div>
+      <div class="submenu-container open" id="sub-sales" style="max-height:300px;">
+        <div class="submenu">
+          <div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div>
+          <div class="menu-item active"><i class="fas fa-file-invoice"></i> Invoice</div>
+          <div class="menu-item"><i class="fas fa-money-bill-wave"></i> Payments</div>
+        </div>
+      </div>
+      <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+      <div class="menu-item has-submenu" data-target="sub-acc"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow"></i></div>
+      <div class="submenu-container" id="sub-acc"><div class="submenu"><div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div><div class="menu-item"><i class="fas fa-wallet"></i> Expense</div><div class="menu-item"><i class="fas fa-calculator"></i> Taxes</div></div></div>
+      <div class="menu-item has-submenu" data-target="sub-hr"><i class="fas fa-users-gear"></i> HR <i class="fas fa-chevron-right arrow"></i></div>
+      <div class="submenu-container" id="sub-hr"><div class="submenu"><div class="menu-item"><i class="fas fa-id-card"></i> Employees</div><div class="menu-item"><i class="fas fa-calendar-check"></i> Attendance</div></div></div>
+      <div class="menu-item"><i class="fas fa-folder-open"></i> Documents</div>
+      <div class="menu-item has-submenu" data-target="sub-admin"><i class="fas fa-shield"></i> Admin <i class="fas fa-chevron-right arrow"></i></div>
+      <div class="submenu-container" id="sub-admin"><div class="submenu"><div class="menu-item"><i class="fas fa-user-lock"></i> Users & Roles</div></div></div>
+    </div>
+  </div>
+
+  <!-- MAIN INVOICE LIST CONTENT -->
+  <div class="main">
+    <div class="top-bar">
+      <div class="search-wrapper"><i class="fas fa-search"></i><input type="text" id="globalSearch" placeholder="Search invoices..."></div>
+      <div class="user-profile">
+        <div class="user-info"><img src="https://i.pravatar.cc/120?u=eminent123"><span>Michael Chen</span></div>
+        <button class="logout-btn" onclick="alert('Logged out (demo)')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+      </div>
+    </div>
+
+    <div class="invoices-container">
+      <div class="page-header">
+        <h1><i class="fas fa-file-invoice-dollar" style="margin-right: 12px; color:#2f6ed4;"></i> Invoice Management</h1>
+        <div class="header-actions">
+          <button class="new-invoice-btn" id="createNewInvoiceBtn"><i class="fas fa-plus-circle"></i> New Invoice</button>
+        </div>
+      </div>
+
+      <div class="invoices-card">
+        <!-- filter bar: quick status filter + search -->
+        <div class="filter-bar">
+          <span class="filter-label"><i class="fas fa-filter"></i> Status</span>
+          <select id="statusFilter">
+            <option value="all">All statuses</option>
+            <option value="Paid">Paid</option>
+            <option value="Pending">Pending</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+          <div class="stats" id="invoiceCount">0 invoices</div>
+        </div>
+
+        <div class="table-wrapper">
+          <table id="invoiceTable">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Inv#</th>
+                <th>Customer Name</th>
+                <th>Total Amount (AED)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              <!-- dynamic rows -->
+            </tbody>
+          </table>
+        </div>
+        <footer>All invoices · manage payments & documents</footer>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ----- PARTICLE BACKGROUND (same as before) -----
+    const canvas = document.getElementById('particle-canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height, particles = [];
+    const PARTICLE_COUNT = 50;
+    function initParticles() {
+      particles = [];
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        particles.push({ x: Math.random() * width, y: Math.random() * height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 });
+      }
+    }
+    function resizeCanvas() {
+      width = window.innerWidth; height = window.innerHeight;
+      canvas.width = width; canvas.height = height;
+      initParticles();
+    }
+    function drawParticles() {
+      ctx.clearRect(0,0,width,height);
+      for (let p of particles) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x<0) p.x=width; if (p.x>width) p.x=0; if (p.y<0) p.y=height; if (p.y>height) p.y=0;
+      }
+      for (let i=0; i<particles.length; i++) {
+        for (let j=i+1; j<particles.length; j++) {
+          const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y, dist = Math.sqrt(dx*dx+dy*dy);
+          if (dist < 120) {
+            ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.strokeStyle = `rgba(90, 140, 210, ${0.15*(1-dist/120)})`; ctx.lineWidth = 1; ctx.stroke();
+          }
+        }
+      }
+      for (let p of particles) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size*0.8, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(70, 120, 200, 0.4)'; ctx.fill();
+      }
+      requestAnimationFrame(drawParticles);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas(); drawParticles();
+
+    // submenu toggles
+    document.querySelectorAll('.has-submenu').forEach(item => {
+      item.addEventListener('click', function(e) {
+        e.preventDefault();
+        const target = document.getElementById(this.dataset.target);
+        const arrow = this.querySelector('.arrow');
+        if (target) target.classList.toggle('open');
+        if (arrow) arrow.classList.toggle('rotated');
+      });
+    });
+
+    // ---------- INVOICE DATA (demo) ----------
+    let invoices = [
+      { id: 1, date: '2025-03-10', invNumber: 'INV-1001', customer: 'Fatima Al Zaabi', total: 1250.00, status: 'Paid' },
+      { id: 2, date: '2025-03-09', invNumber: 'INV-1002', customer: 'Ahmed Al Mansoori', total: 875.50, status: 'Paid' },
+      { id: 3, date: '2025-03-08', invNumber: 'INV-1003', customer: 'Noura Al Ketbi', total: 2340.00, status: 'Pending' },
+      { id: 4, date: '2025-03-07', invNumber: 'INV-1004', customer: 'Khalid Al Zaabi', total: 520.00, status: 'Cancelled' },
+      { id: 5, date: '2025-03-06', invNumber: 'INV-1005', customer: 'Latifa Al Marri', total: 1890.75, status: 'Pending' },
+      { id: 6, date: '2025-03-05', invNumber: 'INV-1006', customer: 'Mohammed Al Shamsi', total: 442.30, status: 'Paid' },
+      { id: 7, date: '2025-03-04', invNumber: 'INV-1007', customer: 'Mariam Al Qubaisi', total: 3100.00, status: 'Pending' },
+      { id: 8, date: '2025-03-03', invNumber: 'INV-1008', customer: 'Sultan Al Nuaimi', total: 760.00, status: 'Cancelled' }
+    ];
+
+    // DOM elements
+    const tbody = document.getElementById('tableBody');
+    const statusFilter = document.getElementById('statusFilter');
+    const globalSearch = document.getElementById('globalSearch');
+    const invoiceCountSpan = document.getElementById('invoiceCount');
+    const createBtn = document.getElementById('createNewInvoiceBtn');
+
+    // Helper: format date to readable
+    function formatDate(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    // Get status badge class
+    function getStatusClass(status) {
+      if (status === 'Paid') return 'status-paid';
+      if (status === 'Pending') return 'status-pending';
+      if (status === 'Cancelled') return 'status-cancelled';
+      return '';
+    }
+
+    // Render table based on filters
+    function renderTable() {
+      let filtered = [...invoices];
+      const statusValue = statusFilter.value;
+      if (statusValue !== 'all') {
+        filtered = filtered.filter(inv => inv.status === statusValue);
+      }
+      const searchTerm = globalSearch.value.toLowerCase().trim();
+      if (searchTerm !== '') {
+        filtered = filtered.filter(inv => 
+          inv.invNumber.toLowerCase().includes(searchTerm) ||
+          inv.customer.toLowerCase().includes(searchTerm) ||
+          inv.date.includes(searchTerm)
+        );
+      }
+
+      // update counter
+      invoiceCountSpan.innerText = filtered.length + (filtered.length === 1 ? ' invoice' : ' invoices');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="no-data">📭 No invoices match the criteria</td></tr>`;
+        return;
+      }
+
+      let html = '';
+      filtered.forEach(inv => {
+        const statusClass = getStatusClass(inv.status);
+        html += `
+          <tr data-id="${inv.id}">
+            <td>${formatDate(inv.date)}</td>
+            <td><strong>${inv.invNumber}</strong></td>
+            <td>${escapeHtml(inv.customer)}</td>
+            <td class="amount-positive">AED ${inv.total.toFixed(2)}</td>
+            <td><span class="status-badge ${statusClass}">${inv.status}</span></td>
+            <td class="action-btns">
+              <button class="action-btn view-btn" data-id="${inv.id}" title="View Invoice"><i class="fas fa-eye"></i></button>
+              <button class="action-btn edit-btn" data-id="${inv.id}" title="Edit Invoice"><i class="fas fa-edit"></i></button>
+              <button class="action-btn delete-btn" data-id="${inv.id}" title="Delete Invoice"><i class="fas fa-trash-alt"></i></button>
+              <button class="action-btn download-btn" data-id="${inv.id}" title="Download PDF"><i class="fas fa-download"></i></button>
+            </td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = html;
+
+      // attach event listeners to action buttons after render
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = parseInt(btn.dataset.id);
+          viewInvoice(id);
+        });
+      });
+      document.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = parseInt(btn.dataset.id);
+          editInvoice(id);
+        });
+      });
+      document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = parseInt(btn.dataset.id);
+          deleteInvoice(id);
+        });
+      });
+      document.querySelectorAll('.download-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = parseInt(btn.dataset.id);
+          downloadInvoice(id);
+        });
+      });
+    }
+
+    // simple escape to avoid XSS
+    function escapeHtml(str) {
+      return str.replace(/[&<>]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        return m;
+      });
+    }
+
+    // action handlers (demo alerts)
+    function viewInvoice(id) {
+      const invoice = invoices.find(i => i.id === id);
+      if (invoice) {
+        alert(`📄 VIEW INVOICE\n\nInvoice #: ${invoice.invNumber}\nDate: ${invoice.date}\nCustomer: ${invoice.customer}\nTotal: AED ${invoice.total.toFixed(2)}\nStatus: ${invoice.status}\n\n(Full details view would open here)`);
+      } else {
+        alert('Invoice not found');
+      }
+    }
+
+    function editInvoice(id) {
+      const invoice = invoices.find(i => i.id === id);
+      if (invoice) {
+        let newStatus = prompt(`Edit invoice ${invoice.invNumber}\nCurrent status: ${invoice.status}\nEnter new status (Paid, Pending, Cancelled):`, invoice.status);
+        if (newStatus && ['Paid', 'Pending', 'Cancelled'].includes(newStatus)) {
+          invoice.status = newStatus;
+          renderTable();
+          alert(`Invoice ${invoice.invNumber} updated to ${newStatus}`);
+        } else if (newStatus !== null) {
+          alert('Invalid status. Please enter Paid, Pending or Cancelled.');
+        }
+        // In a real app, you'd also edit amount, customer etc. For demo simplicity we only edit status.
+      } else {
+        alert('Invoice not found');
+      }
+    }
+
+    function deleteInvoice(id) {
+      if (confirm('Are you sure you want to delete this invoice? This action cannot be undone.')) {
+        const index = invoices.findIndex(i => i.id === id);
+        if (index !== -1) {
+          const deleted = invoices[index];
+          invoices.splice(index, 1);
+          renderTable();
+          alert(`Invoice ${deleted.invNumber} has been deleted.`);
+        }
+      }
+    }
+
+    function downloadInvoice(id) {
+      const invoice = invoices.find(i => i.id === id);
+      if (invoice) {
+        // Simulate download: create text summary and trigger download
+        const content = `INVOICE SUMMARY\n----------------\nInvoice #: ${invoice.invNumber}\nDate: ${invoice.date}\nCustomer: ${invoice.customer}\nTotal: AED ${invoice.total.toFixed(2)}\nStatus: ${invoice.status}\n\nGenerated by Eminent system.`;
+        const blob = new Blob([content], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${invoice.invNumber}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        alert(`Download started for ${invoice.invNumber}.txt (demo)`);
+      } else {
+        alert('Invoice not found');
+      }
+    }
+
+    // create new invoice (simple demo)
+    function createNewInvoice() {
+      const newId = invoices.length > 0 ? Math.max(...invoices.map(i => i.id)) + 1 : 9;
+      const today = new Date().toISOString().slice(0,10);
+      const newInvNumber = `INV-${Math.floor(Math.random()*9000+1000)}`;
+      const newCustomer = prompt('Enter customer name:', 'New Client');
+      if (!newCustomer) return;
+      let amount = parseFloat(prompt('Enter total amount (AED):', '500'));
+      if (isNaN(amount)) amount = 0;
+      const statusChoice = prompt('Status (Paid, Pending, Cancelled):', 'Pending');
+      let finalStatus = 'Pending';
+      if (statusChoice && ['Paid', 'Pending', 'Cancelled'].includes(statusChoice)) finalStatus = statusChoice;
+      
+      invoices.push({
+        id: newId,
+        date: today,
+        invNumber: newInvNumber,
+        customer: newCustomer,
+        total: amount,
+        status: finalStatus
+      });
+      renderTable();
+      alert(`New invoice ${newInvNumber} created for ${newCustomer}.`);
+    }
+
+    // filter event listeners
+    statusFilter.addEventListener('change', renderTable);
+    globalSearch.addEventListener('input', renderTable);
+    createBtn.addEventListener('click', createNewInvoice);
+
+    // initial render
+    renderTable();
+  })();
+</script>
+</body>
+</html>

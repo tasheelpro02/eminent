@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · Tasks with Dates & Pending Days</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.25;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* ----- SIDEBAR (light glass) ----- */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* ----- MAIN CONTENT ----- */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      background: rgba(255,255,255,0.8);
+      border-radius: 40px;
+      padding: 6px 16px;
+      border: 1px solid rgba(0,0,0,0.06);
+      width: 280px;
+    }
+    .search-wrapper i { color: #6a7f9f; margin-right: 10px; }
+    .search-wrapper input {
+      border: none; background: transparent; outline: none; width: 100%;
+      color: #1e3b5c;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* Tasks container */
+    .tasks-container {
+      padding: 8px 28px 28px;
+    }
+
+    .tasks-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .create-btn {
+      background: white;
+      border: 1px solid #cddff5;
+      padding: 12px 28px;
+      border-radius: 40px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #1f3a60;
+      box-shadow: 0 6px 14px rgba(0,40,80,0.08);
+      cursor: pointer;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .create-btn:hover {
+      background: #eef5ff;
+      border-color: #2f6ed4;
+      box-shadow: 0 12px 24px -12px #1e4e8f;
+    }
+
+    .pending-card {
+      background: white;
+      border-radius: 28px;
+      padding: 14px 30px;
+      box-shadow: 0 10px 25px -12px rgba(0,0,0,0.1);
+      border: 1px solid rgba(0,0,0,0.04);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .pending-card i {
+      font-size: 2.2rem;
+      color: #f39c12;
+      background: #fef5e7;
+      padding: 12px;
+      border-radius: 50%;
+    }
+    .pending-info h4 {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #5a6f8c;
+    }
+    .pending-info .count {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #c26f1e;
+      line-height: 1.2;
+    }
+
+    /* task table */
+    .task-table-wrapper {
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(12px);
+      border-radius: 36px;
+      padding: 20px 22px;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 15px 35px -15px rgba(0,30,60,0.1);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      min-width: 1000px;
+    }
+
+    th {
+      text-align: left;
+      padding: 16px 8px 12px 8px;
+      color: #4e6580;
+      font-weight: 600;
+      font-size: 0.85rem;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+
+    td {
+      padding: 14px 8px;
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+
+    .status-badge {
+      background: #e3f0ff;
+      color: #1f5090;
+      padding: 5px 14px;
+      border-radius: 40px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      display: inline-block;
+    }
+    .status-badge.processing { background: #fff1dd; color: #b65800; }
+    .status-badge.pending { background: #fee7d4; color: #b65800; }
+    .status-badge.cancelled { background: #f1dfe3; color: #a13d4f; }
+    .status-badge.completed { background: #dff0df; color: #1f7840; }
+    .status-badge.not-started { background: #eaeef5; color: #4f658d; }
+
+    .action-btn {
+      background: none;
+      border: 1px solid #c5d5e8;
+      padding: 6px 14px;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      margin: 0 4px;
+      cursor: pointer;
+      transition: 0.2s;
+      color: #2c4b74;
+    }
+    .action-btn:hover {
+      background: white;
+      border-color: #2f6ed4;
+    }
+
+    /* MODAL (Create New Task) */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 10, 20, 0.3);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      visibility: hidden;
+      opacity: 0;
+      transition: 0.2s;
+    }
+    .modal-overlay.active {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .modal-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(30px);
+      border-radius: 48px;
+      padding: 36px 42px;
+      width: 520px;
+      max-width: 90%;
+      box-shadow: 0 50px 80px -20px #001e3c;
+      border: 1px solid rgba(255,255,255,0.6);
+      transform: scale(0.95);
+      transition: transform 0.25s;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .active .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-card h2 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+    .modal-sub {
+      color: #5b7290;
+      margin-bottom: 24px;
+      border-bottom: 1px dashed rgba(0,0,0,0.1);
+      padding-bottom: 12px;
+    }
+
+    .input-field {
+      margin-bottom: 20px;
+    }
+    .input-field label {
+      display: block;
+      font-weight: 500;
+      font-size: 0.9rem;
+      color: #2a4b77;
+      margin-bottom: 6px;
+    }
+    .input-field input, .input-field select {
+      width: 100%;
+      padding: 12px 20px;
+      border-radius: 40px;
+      border: 1px solid rgba(0,0,0,0.1);
+      background: white;
+      font-size: 1rem;
+      outline: none;
+    }
+    .input-field input:focus, .input-field select:focus {
+      border-color: #3f7bcb;
+      box-shadow: 0 0 0 3px rgba(60,110,200,0.15);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 16px;
+      margin-top: 30px;
+    }
+    .modal-btn {
+      flex: 1;
+      padding: 14px 0;
+      border-radius: 50px;
+      border: none;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: 0.2s;
+      background: white;
+      border: 1px solid #c7d9f0;
+      color: #1f3a60;
+    }
+    .modal-btn.primary {
+      background: #1f3a60;
+      color: white;
+      border: none;
+    }
+    .modal-btn.primary:hover { background: #2a4b7a; }
+    .modal-btn.secondary:hover { background: #ecf3ff; }
+
+    .close-icon {
+      position: absolute;
+      top: 28px; right: 32px;
+      font-size: 1.5rem;
+      color: #7a8fb0;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .close-icon:hover { color: #1f3a60; transform: rotate(90deg); }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- SIDEBAR (Tasks active) -->
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+      <div class="sidebar-menu">
+        <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item active"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item"><i class="fas fa-users"></i> Customers</div>
+        <!-- Sales sub -->
+        <div class="menu-item has-submenu" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-sales"><div class="submenu"><div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div><div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div><div class="menu-item"><i class="fas fa-money-bill-wave"></i> Payments</div></div></div>
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+        <!-- Accounting sub -->
+        <div class="menu-item has-submenu" data-target="sub-acc"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-acc"><div class="submenu"><div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div><div class="menu-item"><i class="fas fa-wallet"></i> Expense</div><div class="menu-item"><i class="fas fa-calculator"></i> Taxes</div></div></div>
+        <!-- HR sub -->
+        <div class="menu-item has-submenu" data-target="sub-hr"><i class="fas fa-users-gear"></i> HR <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-hr"><div class="submenu"><div class="menu-item"><i class="fas fa-id-card"></i> Employees</div><div class="menu-item"><i class="fas fa-calendar-check"></i> Attendance</div></div></div>
+        <div class="menu-item"><i class="fas fa-folder-open"></i> Documents</div>
+        <!-- Admin sub -->
+        <div class="menu-item has-submenu" data-target="sub-admin"><i class="fas fa-shield"></i> Admin <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-admin"><div class="submenu"><div class="menu-item"><i class="fas fa-user-lock"></i> Users & Roles</div></div></div>
+      </div>
+    </div>
+
+    <!-- MAIN TASKS PAGE -->
+    <div class="main">
+      <div class="top-bar">
+        <div class="search-wrapper"><i class="fas fa-search"></i><input placeholder="Search tasks..."></div>
+        <div class="user-profile">
+          <div class="user-info"><img src="https://i.pravatar.cc/120?u=eminent123"><span>Michael Chen</span></div>
+          <button class="logout-btn" onclick="alert('Logged out demo')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="tasks-container">
+        <!-- Header with create button + pending card -->
+        <div class="tasks-header">
+          <button class="create-btn" id="createTaskBtn"><i class="fas fa-plus-circle"></i> Create New Task</button>
+          <div class="pending-card">
+            <i class="fas fa-clock"></i>
+            <div class="pending-info">
+              <h4>Pending Tasks</h4>
+              <span class="count" id="pendingCount">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task list table with Date, Due Date, Pending Days -->
+        <div class="task-table-wrapper">
+          <table id="taskTable">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Service</th>
+                <th>Date</th>
+                <th>Due Date</th>
+                <th>Pending Days</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="taskTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE TASK MODAL (with Date and Due Date) -->
+  <div class="modal-overlay" id="taskModal">
+    <div class="modal-card">
+      <i class="fas fa-times close-icon" id="closeModalBtn"></i>
+      <h2>New task</h2>
+      <div class="modal-sub">fill in all details</div>
+      <div class="input-field">
+        <label>Customer Name</label>
+        <input type="text" id="customerName" placeholder="e.g. Abdul Rahman">
+      </div>
+      <div class="input-field">
+        <label>Service</label>
+        <input type="text" id="serviceName" placeholder="e.g. Visa attestation">
+      </div>
+      <div class="input-field">
+        <label>Date</label>
+        <input type="date" id="taskDate">
+      </div>
+      <div class="input-field">
+        <label>Due Date</label>
+        <input type="date" id="dueDate">
+      </div>
+      <div class="input-field">
+        <label>Status</label>
+        <select id="taskStatus">
+          <option value="Not Started">Not Started</option>
+          <option value="Processing">Processing</option>
+          <option value="Pending">Pending</option>
+          <option value="Cancelled">Cancelled</option>
+          <option value="Completed">Completed</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-btn secondary" id="cancelModalBtn">Cancel</button>
+        <button class="modal-btn primary" id="saveTaskBtn">Create Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript -->
+  <script>
+    (function() {
+      // ----- PARTICLE BACKGROUND (light) -----
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height, particles = [];
+      const PARTICLE_COUNT = 50;
+      function initParticles() {
+        particles = [];
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          particles.push({ x: Math.random() * width, y: Math.random() * height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 });
+        }
+      }
+      function resizeCanvas() {
+        width = window.innerWidth; height = window.innerHeight;
+        canvas.width = width; canvas.height = height;
+        initParticles();
+      }
+      function drawParticles() {
+        ctx.clearRect(0,0,width,height);
+        for (let p of particles) {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x<0) p.x=width; if (p.x>width) p.x=0; if (p.y<0) p.y=height; if (p.y>height) p.y=0;
+        }
+        for (let i=0; i<particles.length; i++) {
+          for (let j=i+1; j<particles.length; j++) {
+            const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y, dist = Math.sqrt(dx*dx+dy*dy);
+            if (dist < 120) {
+              ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.strokeStyle = `rgba(90, 140, 210, ${0.15*(1-dist/120)})`; ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+        }
+        for (let p of particles) {
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size*0.8, 0, Math.PI*2);
+          ctx.fillStyle = 'rgba(70, 120, 200, 0.4)'; ctx.fill();
+        }
+        requestAnimationFrame(drawParticles);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas(); drawParticles();
+
+      // ----- SUBMENU TOGGLE -----
+      document.querySelectorAll('.has-submenu').forEach(item => {
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          const target = document.getElementById(this.dataset.target);
+          const arrow = this.querySelector('.arrow');
+          if (target) target.classList.toggle('open');
+          if (arrow) arrow.classList.toggle('rotated');
+        });
+      });
+
+      // ----- TASK DATA with DATES -----
+      let tasks = [
+        { customer: 'Abdul Rahman', service: 'Visa attestation', date: '2025-04-01', dueDate: '2025-04-10', status: 'Processing' },
+        { customer: 'Noura Ali', service: 'Degree apostille', date: '2025-04-03', dueDate: '2025-04-12', status: 'Pending' },
+        { customer: 'Rashid Khan', service: 'Commercial license', date: '2025-04-05', dueDate: '2025-04-15', status: 'Not Started' },
+        { customer: 'Lina Ahmed', service: 'HRD verification', date: '2025-03-28', dueDate: '2025-04-05', status: 'Completed' },
+        { customer: 'Omar Yusuf', service: 'Police clearance', date: '2025-04-02', dueDate: '2025-04-09', status: 'Pending' },
+        { customer: 'Hessa Hamdan', service: 'Birth certificate', date: '2025-04-04', dueDate: '2025-04-14', status: 'Processing' },
+        { customer: 'Khalid Nasser', service: 'Embassy legalisation', date: '2025-03-30', dueDate: '2025-04-07', status: 'Cancelled' },
+        { customer: 'Mariam Faraj', service: 'Power of attorney', date: '2025-04-06', dueDate: '2025-04-16', status: 'Pending' },
+        { customer: 'Fatima Hassan', service: 'Marriage certificate', date: '2025-04-07', dueDate: '2025-04-17', status: 'Not Started' },
+        { customer: 'Zayed Sultan', service: 'Company registration', date: '2025-04-01', dueDate: '2025-04-11', status: 'Processing' }
+      ];
+
+      // Helper: calculate pending days (today - due date, only if not completed/cancelled and due date passed)
+      function calculatePendingDays(dueDateStr, status) {
+        if (status === 'Completed' || status === 'Cancelled') return 0;
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        const due = new Date(dueDateStr);
+        due.setHours(0,0,0,0);
+        const diffTime = today - due;
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        return diffDays > 0 ? diffDays : 0;
+      }
+
+      function countPending() {
+        return tasks.filter(t => t.status === 'Pending' || t.status === 'Processing' || t.status === 'Not Started').length;
+      }
+
+      function renderTasks() {
+        const tbody = document.getElementById('taskTableBody');
+        tbody.innerHTML = '';
+        tasks.forEach((t, index) => {
+          const pendingDays = calculatePendingDays(t.dueDate, t.status);
+          let statusClass = 'status-badge';
+          if (t.status === 'Processing') statusClass += ' processing';
+          else if (t.status === 'Pending') statusClass += ' pending';
+          else if (t.status === 'Cancelled') statusClass += ' cancelled';
+          else if (t.status === 'Completed') statusClass += ' completed';
+          else if (t.status === 'Not Started') statusClass += ' not-started';
+
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${t.customer}</td>
+            <td>${t.service}</td>
+            <td>${t.date}</td>
+            <td>${t.dueDate}</td>
+            <td>${pendingDays}</td>
+            <td><span class="${statusClass}">${t.status}</span></td>
+            <td>
+              <button class="action-btn view-btn" data-index="${index}"><i class="fas fa-eye"></i> View</button>
+              <button class="action-btn edit-btn" data-index="${index}"><i class="fas fa-edit"></i> Edit</button>
+              <button class="action-btn delete-btn" data-index="${index}"><i class="fas fa-trash"></i> Delete</button>
+            </td>
+          `;
+          tbody.appendChild(row);
+        });
+        document.getElementById('pendingCount').innerText = countPending();
+      }
+
+      // Action handlers
+      function handleView(index) { alert(`View task: ${tasks[index].customer} - ${tasks[index].service}`); }
+      function handleEdit(index) {
+        const newStatus = prompt('Enter new status (Not Started, Processing, Pending, Cancelled, Completed):', tasks[index].status);
+        if (newStatus && ['Not Started','Processing','Pending','Cancelled','Completed'].includes(newStatus)) {
+          tasks[index].status = newStatus;
+          renderTasks();
+        } else alert('Invalid status');
+      }
+      function handleDelete(index) {
+        if (confirm(`Delete task for ${tasks[index].customer}?`)) {
+          tasks.splice(index, 1);
+          renderTasks();
+        }
+      }
+
+      document.getElementById('taskTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('.action-btn');
+        if (!btn) return;
+        const index = btn.dataset.index;
+        if (btn.classList.contains('view-btn')) handleView(index);
+        else if (btn.classList.contains('edit-btn')) handleEdit(index);
+        else if (btn.classList.contains('delete-btn')) handleDelete(index);
+      });
+
+      // ----- MODAL LOGIC -----
+      const modal = document.getElementById('taskModal');
+      const createBtn = document.getElementById('createTaskBtn');
+      const closeBtn = document.getElementById('closeModalBtn');
+      const cancelBtn = document.getElementById('cancelModalBtn');
+      const saveBtn = document.getElementById('saveTaskBtn');
+
+      function openModal() { modal.classList.add('active'); }
+      function closeModal() { modal.classList.remove('active'); }
+
+      createBtn.addEventListener('click', openModal);
+      closeBtn.addEventListener('click', closeModal);
+      cancelBtn.addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      saveBtn.addEventListener('click', () => {
+        const customer = document.getElementById('customerName').value.trim();
+        const service = document.getElementById('serviceName').value.trim();
+        const date = document.getElementById('taskDate').value;
+        const dueDate = document.getElementById('dueDate').value;
+        const status = document.getElementById('taskStatus').value;
+
+        if (!customer || !service || !date || !dueDate) {
+          alert('Please fill all fields (customer, service, date, due date)');
+          return;
+        }
+        tasks.push({ customer, service, date, dueDate, status });
+        renderTasks();
+        closeModal();
+        // clear fields
+        document.getElementById('customerName').value = '';
+        document.getElementById('serviceName').value = '';
+        document.getElementById('taskDate').value = '';
+        document.getElementById('dueDate').value = '';
+        document.getElementById('taskStatus').value = 'Not Started';
+      });
+
+      renderTasks();
+    })();
+  </script>
+  <style>
+    .arrow.rotated { transform: rotate(90deg); }
+    .action-btn i { margin-right: 4px; }
+  </style>
+</body>
+</html>

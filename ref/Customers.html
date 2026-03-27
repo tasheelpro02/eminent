@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · Customer List · Search + total card</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.25;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* ----- SIDEBAR (light glass) ----- */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* ----- MAIN CONTENT ----- */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* Customer List Page */
+    .list-container {
+      padding: 8px 28px 28px;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .list-header h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+
+    .new-customer-btn {
+      background: white;
+      border: 1px solid #2f6ed4;
+      color: #2f6ed4;
+      padding: 12px 28px;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0,40,80,0.08);
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .new-customer-btn:hover {
+      background: #eef5ff;
+      transform: scale(1.02);
+    }
+
+    /* Search and total card row */
+    .search-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .search-wrapper-large {
+      flex: 2;
+      min-width: 280px;
+      background: rgba(255,255,255,0.8);
+      backdrop-filter: blur(8px);
+      border-radius: 60px;
+      padding: 10px 22px;
+      display: flex;
+      align-items: center;
+      border: 1px solid rgba(0,0,0,0.06);
+      box-shadow: 0 8px 18px -12px rgba(0,0,0,0.1);
+    }
+    .search-wrapper-large i {
+      color: #6a7f9f;
+      font-size: 1.2rem;
+      margin-right: 14px;
+    }
+    .search-wrapper-large input {
+      border: none;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-size: 1rem;
+      color: #1e3b5c;
+    }
+    .search-wrapper-large input::placeholder {
+      color: #8a9bb8;
+    }
+
+    .total-card {
+      background: white;
+      border-radius: 40px;
+      padding: 12px 36px;
+      box-shadow: 0 12px 28px -15px rgba(0,40,80,0.2);
+      border: 1px solid rgba(255,255,255,0.9);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .total-card i {
+      font-size: 2.2rem;
+      color: #2f6ed4;
+      background: #e3f0ff;
+      padding: 12px;
+      border-radius: 50%;
+    }
+    .total-info h4 {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #5a6f8c;
+    }
+    .total-info .count {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #1f3a60;
+      line-height: 1.2;
+    }
+
+    /* Table card */
+    .table-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 48px;
+      padding: 24px 28px;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 20px 40px -20px rgba(0,30,60,0.2);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      min-width: 1100px;
+    }
+
+    th {
+      text-align: left;
+      padding: 18px 12px;
+      color: #4e6580;
+      font-weight: 600;
+      font-size: 0.85rem;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+
+    td {
+      padding: 16px 12px;
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+
+    .action-btn {
+      background: none;
+      border: 1px solid #c5d5e8;
+      padding: 6px 14px;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      margin: 0 4px;
+      cursor: pointer;
+      transition: 0.2s;
+      color: #2c4b74;
+    }
+    .action-btn:hover {
+      background: white;
+      border-color: #2f6ed4;
+    }
+
+    .category-badge {
+      background: #e3f0ff;
+      padding: 4px 12px;
+      border-radius: 40px;
+      font-size: 0.8rem;
+      display: inline-block;
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 40px;
+      color: #8a9bb8;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- SIDEBAR (Customers active) -->
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+      <div class="sidebar-menu">
+        <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item active"><i class="fas fa-users"></i> Customers</div>
+        <!-- Sales sub -->
+        <div class="menu-item has-submenu" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-sales"><div class="submenu"><div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div><div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div><div class="menu-item"><i class="fas fa-money-bill-wave"></i> Payments</div></div></div>
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+        <!-- Accounting sub -->
+        <div class="menu-item has-submenu" data-target="sub-acc"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-acc"><div class="submenu"><div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div><div class="menu-item"><i class="fas fa-wallet"></i> Expense</div><div class="menu-item"><i class="fas fa-calculator"></i> Taxes</div></div></div>
+        <!-- HR sub -->
+        <div class="menu-item has-submenu" data-target="sub-hr"><i class="fas fa-users-gear"></i> HR <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-hr"><div class="submenu"><div class="menu-item"><i class="fas fa-id-card"></i> Employees</div><div class="menu-item"><i class="fas fa-calendar-check"></i> Attendance</div></div></div>
+        <div class="menu-item"><i class="fas fa-folder-open"></i> Documents</div>
+        <!-- Admin sub -->
+        <div class="menu-item has-submenu" data-target="sub-admin"><i class="fas fa-shield"></i> Admin <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-admin"><div class="submenu"><div class="menu-item"><i class="fas fa-user-lock"></i> Users & Roles</div></div></div>
+      </div>
+    </div>
+
+    <!-- MAIN CUSTOMER LIST PAGE -->
+    <div class="main">
+      <div class="top-bar">
+        <div></div> <!-- empty left to balance, search moved below -->
+        <div class="user-profile">
+          <div class="user-info"><img src="https://i.pravatar.cc/120?u=eminent123"><span>Michael Chen</span></div>
+          <button class="logout-btn" onclick="alert('Logged out demo')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="list-container">
+        <div class="list-header">
+          <h1>Customer List</h1>
+          <button class="new-customer-btn" onclick="alert('Redirect to new customer form (demo)')"><i class="fas fa-user-plus"></i> New Customer</button>
+        </div>
+
+        <!-- Search bar and total customers card -->
+        <div class="search-total-row">
+          <div class="search-wrapper-large">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput" placeholder="Search by name, email, mobile, emirates...">
+          </div>
+          <div class="total-card" id="totalCustomerCard">
+            <i class="fas fa-users"></i>
+            <div class="total-info">
+              <h4>Total Customers</h4>
+              <span class="count" id="totalCount">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Customer Table -->
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer Name</th>
+                <th>Emirates</th>
+                <th>Category</th>
+                <th>MoHRE #</th>
+                <th>License #</th>
+                <th>Mobile</th>
+                <th>Email</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customerTableBody">
+              <!-- dynamically populated from JS -->
+            </tbody>
+          </table>
+          <div id="noResultsMsg" class="no-results" style="display: none;">No customers match your search</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ----- PARTICLE BACKGROUND (light) -----
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height, particles = [];
+      const PARTICLE_COUNT = 50;
+      function initParticles() {
+        particles = [];
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          particles.push({ x: Math.random() * width, y: Math.random() * height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 });
+        }
+      }
+      function resizeCanvas() {
+        width = window.innerWidth; height = window.innerHeight;
+        canvas.width = width; canvas.height = height;
+        initParticles();
+      }
+      function drawParticles() {
+        ctx.clearRect(0,0,width,height);
+        for (let p of particles) {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x<0) p.x=width; if (p.x>width) p.x=0; if (p.y<0) p.y=height; if (p.y>height) p.y=0;
+        }
+        for (let i=0; i<particles.length; i++) {
+          for (let j=i+1; j<particles.length; j++) {
+            const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y, dist = Math.sqrt(dx*dx+dy*dy);
+            if (dist < 120) {
+              ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.strokeStyle = `rgba(90, 140, 210, ${0.15*(1-dist/120)})`; ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+        }
+        for (let p of particles) {
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size*0.8, 0, Math.PI*2);
+          ctx.fillStyle = 'rgba(70, 120, 200, 0.4)'; ctx.fill();
+        }
+        requestAnimationFrame(drawParticles);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas(); drawParticles();
+
+      // ----- SUBMENU TOGGLE -----
+      document.querySelectorAll('.has-submenu').forEach(item => {
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          const target = document.getElementById(this.dataset.target);
+          const arrow = this.querySelector('.arrow');
+          if (target) target.classList.toggle('open');
+          if (arrow) arrow.classList.toggle('rotated');
+        });
+      });
+
+      // ----- CUSTOMER DATA (mock) -----
+      const customers = [
+        {
+          name: 'Abdul Rahman Trading',
+          emirates: 'Dubai',
+          category: '1',
+          mohre: 'MOH-12345',
+          license: 'LIC-98765',
+          mobile: '+971 50 123 4567',
+          email: 'info@abdulrahman.ae'
+        },
+        {
+          name: 'Noura Ali General Trading',
+          emirates: 'Abu Dhabi',
+          category: '2',
+          mohre: 'MOH-67890',
+          license: 'LIC-54321',
+          mobile: '+971 55 987 6543',
+          email: 'noura.ali@example.ae'
+        },
+        {
+          name: 'TechSource LLC',
+          emirates: 'Sharjah',
+          category: '1',
+          mohre: 'MOH-11223',
+          license: 'LIC-44556',
+          mobile: '+971 56 234 5678',
+          email: 'contact@techsource.ae'
+        },
+        {
+          name: 'Al Jaber Group',
+          emirates: 'Dubai',
+          category: '3',
+          mohre: 'MOH-99887',
+          license: 'LIC-77665',
+          mobile: '+971 52 334 4556',
+          email: 'info@aljaber.ae'
+        },
+        {
+          name: 'Gulf Medical Supplies',
+          emirates: 'Ajman',
+          category: '2',
+          mohre: 'MOH-44556',
+          license: 'LIC-22334',
+          mobile: '+971 54 667 7889',
+          email: 'sales@gulfmedical.ae'
+        },
+        {
+          name: 'Emirates Education Consultancy',
+          emirates: 'RAK',
+          category: '1',
+          mohre: 'MOH-33221',
+          license: 'LIC-99887',
+          mobile: '+971 58 112 2334',
+          email: 'info@emiratesedu.ae'
+        }
+      ];
+
+      let currentFilter = '';
+
+      function renderCustomerTable() {
+        const tbody = document.getElementById('customerTableBody');
+        const noResults = document.getElementById('noResultsMsg');
+        const totalSpan = document.getElementById('totalCount');
+        
+        const filtered = customers.filter(c => {
+          const term = currentFilter.toLowerCase();
+          return c.name.toLowerCase().includes(term) ||
+                 c.emirates.toLowerCase().includes(term) ||
+                 c.mohre.toLowerCase().includes(term) ||
+                 c.license.toLowerCase().includes(term) ||
+                 c.mobile.toLowerCase().includes(term) ||
+                 c.email.toLowerCase().includes(term);
+        });
+
+        totalSpan.innerText = filtered.length; // update total card with filtered count (but we want total customers? better show total original count? The requirement says "total number of Customers" – likely total in system, but we'll show total original. Let's keep it original total.)
+        // Actually the card should show total customers in system, not filtered.
+        document.getElementById('totalCount').innerText = customers.length;
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '';
+          noResults.style.display = 'block';
+          return;
+        }
+        noResults.style.display = 'none';
+        
+        tbody.innerHTML = '';
+        filtered.forEach((cust, index) => {
+          // find original index for actions (to delete correctly)
+          const originalIndex = customers.findIndex(c => 
+            c.name === cust.name && c.email === cust.email && c.mobile === cust.mobile
+          );
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td><strong>${cust.name}</strong></td>
+            <td>${cust.emirates}</td>
+            <td><span class="category-badge">Category ${cust.category}</span></td>
+            <td>${cust.mohre}</td>
+            <td>${cust.license}</td>
+            <td>${cust.mobile}</td>
+            <td>${cust.email}</td>
+            <td>
+              <button class="action-btn view-btn" data-index="${originalIndex}"><i class="fas fa-eye"></i> View</button>
+              <button class="action-btn edit-btn" data-index="${originalIndex}"><i class="fas fa-edit"></i> Edit</button>
+              <button class="action-btn delete-btn" data-index="${originalIndex}"><i class="fas fa-trash"></i> Delete</button>
+            </td>
+          `;
+          tbody.appendChild(row);
+        });
+
+        // Re-attach event listeners
+        document.querySelectorAll('.view-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const idx = e.currentTarget.dataset.index;
+            alert(`View customer: ${customers[idx].name}`);
+          });
+        });
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const idx = e.currentTarget.dataset.index;
+            alert(`Edit customer: ${customers[idx].name} (demo)`);
+          });
+        });
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const idx = e.currentTarget.dataset.index;
+            if (confirm(`Delete ${customers[idx].name}?`)) {
+              customers.splice(idx, 1);
+              renderCustomerTable(); // re-render with same filter
+              // update total count
+              document.getElementById('totalCount').innerText = customers.length;
+            }
+          });
+        });
+      }
+
+      // Search input handler
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', (e) => {
+        currentFilter = e.target.value;
+        renderCustomerTable();
+      });
+
+      // Initial render
+      renderCustomerTable();
+      document.getElementById('totalCount').innerText = customers.length;
+    })();
+  </script>
+  <style>
+    .arrow.rotated { transform: rotate(90deg); }
+    .action-btn i { margin-right: 4px; }
+  </style>
+</body>
+</html>

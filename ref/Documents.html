@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · Document Manager · JPG Upload</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.28;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* Main content */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* Document container */
+    .doc-container {
+      padding: 8px 28px 28px;
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .page-header h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+
+    /* Upload card */
+    .upload-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 48px;
+      padding: 28px 32px;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 20px 40px -20px rgba(0,30,60,0.2);
+      margin-bottom: 30px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .input-group label {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #1f4870;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .input-group label i {
+      width: 20px;
+      color: #2f6ed4;
+    }
+    input, textarea {
+      background: white;
+      border: 1px solid #dee4ed;
+      border-radius: 28px;
+      padding: 12px 18px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      color: #111e2e;
+      transition: all 0.2s;
+      outline: none;
+    }
+    input:focus, textarea:focus {
+      border-color: #2f6ed4;
+      box-shadow: 0 0 0 3px rgba(47,110,212,0.15);
+    }
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    .file-zone {
+      border: 2px dashed #2f6ed4;
+      border-radius: 32px;
+      padding: 20px;
+      text-align: center;
+      background: rgba(255,255,255,0.5);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .file-zone:hover {
+      background: rgba(255,255,255,0.8);
+      border-color: #1e6df2;
+    }
+    .file-zone i {
+      font-size: 2rem;
+      color: #2f6ed4;
+      margin-bottom: 8px;
+    }
+    .file-zone p {
+      font-size: 0.8rem;
+      color: #4b6f8f;
+    }
+    #selectedFileInfo {
+      font-size: 0.75rem;
+      color: #2f6ed4;
+      margin-top: 8px;
+    }
+    .btn-primary {
+      background: #1e6df2;
+      border: none;
+      color: white;
+      font-weight: 600;
+      padding: 12px 28px;
+      border-radius: 40px;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-primary:hover {
+      background: #0f58d4;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(30,109,242,0.3);
+    }
+    .btn-secondary {
+      background: rgba(255,255,240,0.9);
+      border: 1px solid #cddae9;
+      color: #2c4c7c;
+      font-weight: 500;
+      padding: 8px 20px;
+      border-radius: 40px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .action-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    /* Documents grid */
+    .documents-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1rem;
+    }
+    .doc-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 28px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.8);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .doc-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 15px 30px -12px rgba(0,0,0,0.15);
+    }
+    .doc-thumb {
+      width: 100%;
+      height: 180px;
+      background: #f0f4fa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .doc-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .doc-thumb .no-img {
+      font-size: 3rem;
+      color: #8fabbd;
+    }
+    .doc-info {
+      padding: 1rem;
+    }
+    .doc-name {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #1f3a60;
+      margin-bottom: 0.25rem;
+      word-break: break-word;
+    }
+    .doc-details {
+      font-size: 0.75rem;
+      color: #4b6f8f;
+      margin: 0.5rem 0;
+      line-height: 1.4;
+    }
+    .doc-meta {
+      font-size: 0.65rem;
+      color: #8fabbd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.5rem;
+      border-top: 1px solid rgba(0,0,0,0.05);
+      padding-top: 0.5rem;
+    }
+    .delete-doc {
+      background: none;
+      border: none;
+      color: #e74c3c;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: 0.1s;
+    }
+    .delete-doc:hover {
+      transform: scale(1.1);
+    }
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+      color: #6f85a2;
+      font-style: italic;
+      grid-column: 1 / -1;
+    }
+    .search-filter {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .search-box {
+      background: white;
+      border-radius: 40px;
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #dee4ed;
+    }
+    .search-box i { color: #6a7f9f; }
+    .search-box input {
+      border: none;
+      background: transparent;
+      padding: 8px 0;
+      width: 200px;
+      outline: none;
+    }
+    footer {
+      margin-top: 1rem;
+      font-size: 0.7rem;
+      text-align: right;
+      color: #6f7d95;
+    }
+    @media (max-width: 700px) {
+      .sidebar { width: 240px; }
+      .doc-container { padding: 8px 16px 28px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+  <div class="app-container">
+    <!-- Sidebar (Documents active) -->
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+      <div class="sidebar-menu">
+        <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item"><i class="fas fa-users"></i> Customers</div>
+        <div class="menu-item has-submenu" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-sales"><div class="submenu"><div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div><div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div></div></div>
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+        <div class="menu-item has-submenu" data-target="sub-acc"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-acc"><div class="submenu">
+          <div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div>
+          <div class="menu-item"><i class="fas fa-wallet"></i> Expense</div>
+          <div class="menu-item"><i class="fas fa-chart-line"></i> Account Balance</div>
+        </div></div>
+        <div class="menu-item has-submenu" data-target="sub-hr"><i class="fas fa-users-gear"></i> HR <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-hr"><div class="submenu"><div class="menu-item"><i class="fas fa-id-card"></i> Employees</div><div class="menu-item"><i class="fas fa-calendar-check"></i> Attendance</div></div></div>
+        <div class="menu-item active"><i class="fas fa-folder-open"></i> Documents</div>
+        <div class="menu-item has-submenu" data-target="sub-admin"><i class="fas fa-shield"></i> Admin <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-admin"><div class="submenu"><div class="menu-item"><i class="fas fa-building"></i> Company Profile</div></div></div>
+      </div>
+    </div>
+
+    <!-- Main Document Manager Content -->
+    <div class="main">
+      <div class="top-bar">
+        <div></div>
+        <div class="user-profile">
+          <div class="user-info"><img src="https://i.pravatar.cc/120?u=docs"><span>Michael Chen</span></div>
+          <button class="logout-btn" onclick="alert('Demo logout')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="doc-container">
+        <div class="page-header">
+          <h1><i class="fas fa-folder-open"></i> Document Manager</h1>
+        </div>
+
+        <!-- Upload Card -->
+        <div class="upload-card">
+          <h3 style="margin-bottom: 1rem;"><i class="fas fa-upload"></i> Upload New Document (JPG only)</h3>
+          <form id="uploadForm">
+            <div class="form-grid">
+              <div class="input-group">
+                <label><i class="fas fa-tag"></i> Document Name *</label>
+                <input type="text" id="docName" placeholder="e.g., Company Contract, Invoice #123" required>
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-align-left"></i> Details / Description</label>
+                <textarea id="docDetails" rows="2" placeholder="Additional notes, purpose, etc."></textarea>
+              </div>
+              <div class="input-group" style="grid-column: span 2;">
+                <label><i class="fas fa-image"></i> JPG File *</label>
+                <div class="file-zone" id="fileZone">
+                  <i class="fas fa-cloud-upload-alt"></i>
+                  <p>Click or drag & drop JPG image</p>
+                  <input type="file" id="docFile" accept="image/jpeg" style="display: none;">
+                </div>
+                <div id="selectedFileInfo"></div>
+              </div>
+            </div>
+            <div class="action-buttons">
+              <button type="submit" class="btn-primary"><i class="fas fa-save"></i> Upload Document</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Document List with Search -->
+        <div class="search-filter">
+          <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchDocs" placeholder="Search by name or details...">
+          </div>
+          <span id="docCount" style="font-size: 0.8rem; color: #4b6f8f;"></span>
+        </div>
+
+        <div class="documents-grid" id="documentsGrid">
+          <!-- Dynamic cards will appear here -->
+        </div>
+        <footer>All documents are stored locally. Only JPG images are supported. Click on any image to preview full size.</footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      // ---------- Particle Background ----------
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height, particles = [];
+      const PARTICLE_COUNT = 55;
+      function initParticles() {
+        particles = [];
+        for(let i=0;i<PARTICLE_COUNT;i++) particles.push({ x: Math.random()*width, y: Math.random()*height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 });
+      }
+      function resizeCanvas() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; initParticles(); }
+      function drawParticles() {
+        if(!ctx) return; ctx.clearRect(0,0,width,height);
+        for (let p of particles) { p.x += p.vx; p.y += p.vy; if(p.x<0) p.x=width; if(p.x>width) p.x=0; if(p.y<0) p.y=height; if(p.y>height) p.y=0; }
+        for(let i=0;i<particles.length;i++) for(let j=i+1;j<particles.length;j++) { const dx = particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y, dist=Math.hypot(dx,dy); if(dist<120) { ctx.beginPath(); ctx.moveTo(particles[i].x,particles[i].y); ctx.lineTo(particles[j].x,particles[j].y); ctx.strokeStyle=`rgba(70,130,210,${0.18*(1-dist/120)})`; ctx.lineWidth=1; ctx.stroke(); } }
+        for(let p of particles) { ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.8,0,Math.PI*2); ctx.fillStyle='rgba(70,120,200,0.4)'; ctx.fill(); }
+        requestAnimationFrame(drawParticles);
+      }
+      window.addEventListener('resize', resizeCanvas); resizeCanvas(); drawParticles();
+
+      // Sidebar submenus
+      document.querySelectorAll('.has-submenu').forEach(item=>{
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          const target = document.getElementById(this.dataset.target);
+          const arrow = this.querySelector('.arrow');
+          if(target) target.classList.toggle('open');
+          if(arrow) arrow.classList.toggle('rotated');
+        });
+      });
+      // Demo alerts for other menu items
+      document.querySelectorAll('.menu-item:not(.has-submenu)').forEach(el=>{
+        if(!el.classList.contains('active')) el.addEventListener('click',()=>alert('Demo: Document Manager page is fully functional.'));
+      });
+
+      // ---------- Document Storage ----------
+      const STORAGE_KEY = 'eminent_documents';
+      let documents = [];
+
+      function loadDocuments() {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          documents = JSON.parse(stored);
+        } else {
+          // Sample documents for demo
+          documents = [
+            {
+              id: Date.now()+1,
+              name: 'Company Profile',
+              details: 'Official company introduction document',
+              dataURL: null,
+              uploadDate: new Date().toISOString().slice(0,10)
+            },
+            {
+              id: Date.now()+2,
+              name: 'Tax Certificate',
+              details: 'VAT registration certificate',
+              dataURL: null,
+              uploadDate: new Date().toISOString().slice(0,10)
+            }
+          ];
+          // Add sample placeholder images (base64 small image placeholder)
+          // We'll add a placeholder for demo, but real uploads will have actual images
+          saveDocuments();
+        }
+        renderDocuments();
+      }
+
+      function saveDocuments() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+      }
+
+      function addDocument(name, details, dataURL) {
+        const newDoc = {
+          id: Date.now(),
+          name: name.trim(),
+          details: details.trim() || '',
+          dataURL: dataURL,
+          uploadDate: new Date().toISOString().slice(0,10)
+        };
+        documents.unshift(newDoc);
+        saveDocuments();
+        renderDocuments();
+        showToast('Document uploaded successfully!');
+      }
+
+      function deleteDocument(id) {
+        if (confirm('Are you sure you want to delete this document?')) {
+          documents = documents.filter(doc => doc.id !== id);
+          saveDocuments();
+          renderDocuments();
+          showToast('Document deleted');
+        }
+      }
+
+      function renderDocuments() {
+        const searchTerm = document.getElementById('searchDocs').value.toLowerCase();
+        let filtered = documents;
+        if (searchTerm) {
+          filtered = documents.filter(doc => 
+            doc.name.toLowerCase().includes(searchTerm) ||
+            doc.details.toLowerCase().includes(searchTerm)
+          );
+        }
+        const grid = document.getElementById('documentsGrid');
+        const countSpan = document.getElementById('docCount');
+        countSpan.innerText = `${filtered.length} document${filtered.length !== 1 ? 's' : ''}`;
+        
+        if (filtered.length === 0) {
+          grid.innerHTML = '<div class="empty-state"><i class="fas fa-folder-open" style="font-size: 3rem; margin-bottom: 1rem;"></i><p>No documents found. Upload your first JPG document.</p></div>';
+          return;
+        }
+        
+        let html = '';
+        filtered.forEach(doc => {
+          const hasImage = doc.dataURL && doc.dataURL.startsWith('data:image');
+          html += `
+            <div class="doc-card" data-id="${doc.id}">
+              <div class="doc-thumb">
+                ${hasImage ? `<img src="${doc.dataURL}" alt="${escapeHtml(doc.name)}" onclick="window.open('${doc.dataURL}', '_blank')">` : `<div class="no-img"><i class="fas fa-file-image"></i></div>`}
+              </div>
+              <div class="doc-info">
+                <div class="doc-name">${escapeHtml(doc.name)}</div>
+                <div class="doc-details">${escapeHtml(doc.details) || 'No description'}</div>
+                <div class="doc-meta">
+                  <span><i class="fas fa-calendar-alt"></i> ${doc.uploadDate}</span>
+                  <button class="delete-doc" data-id="${doc.id}" title="Delete document"><i class="fas fa-trash-alt"></i></button>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        grid.innerHTML = html;
+        
+        // Attach delete events
+        document.querySelectorAll('.delete-doc').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = parseInt(btn.getAttribute('data-id'));
+            deleteDocument(id);
+          });
+        });
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+          if (m === '&') return '&amp;';
+          if (m === '<') return '&lt;';
+          if (m === '>') return '&gt;';
+          return m;
+        });
+      }
+
+      function showToast(msg) {
+        const toast = document.createElement('div');
+        toast.className = 'success-toast';
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2500);
+      }
+
+      // File upload handling
+      const fileInput = document.getElementById('docFile');
+      const fileZone = document.getElementById('fileZone');
+      const selectedFileInfo = document.getElementById('selectedFileInfo');
+      let selectedFile = null;
+
+      fileZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          if (file.type === 'image/jpeg') {
+            selectedFile = file;
+            selectedFileInfo.innerHTML = `<i class="fas fa-check-circle"></i> Selected: ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+          } else {
+            alert('Only JPG files are allowed!');
+            fileInput.value = '';
+            selectedFile = null;
+            selectedFileInfo.innerHTML = '';
+          }
+        } else {
+          selectedFile = null;
+          selectedFileInfo.innerHTML = '';
+        }
+      });
+
+      // Drag & drop
+      fileZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        fileZone.style.background = 'rgba(255,255,255,0.9)';
+      });
+      fileZone.addEventListener('dragleave', () => {
+        fileZone.style.background = 'rgba(255,255,255,0.5)';
+      });
+      fileZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        fileZone.style.background = 'rgba(255,255,255,0.5)';
+        const file = e.dataTransfer.files[0];
+        if (file && file.type === 'image/jpeg') {
+          selectedFile = file;
+          fileInput.files = e.dataTransfer.files;
+          selectedFileInfo.innerHTML = `<i class="fas fa-check-circle"></i> Selected: ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+        } else {
+          alert('Only JPG files are allowed!');
+        }
+      });
+
+      // Form submission
+      const form = document.getElementById('uploadForm');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('docName').value.trim();
+        if (!name) {
+          alert('Please enter document name');
+          return;
+        }
+        if (!selectedFile) {
+          alert('Please select a JPG file');
+          return;
+        }
+        const details = document.getElementById('docDetails').value.trim();
+        
+        // Convert file to base64
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const dataURL = ev.target.result;
+          addDocument(name, details, dataURL);
+          // Reset form
+          document.getElementById('docName').value = '';
+          document.getElementById('docDetails').value = '';
+          fileInput.value = '';
+          selectedFile = null;
+          selectedFileInfo.innerHTML = '';
+        };
+        reader.readAsDataURL(selectedFile);
+      });
+
+      // Search functionality
+      document.getElementById('searchDocs').addEventListener('input', renderDocuments);
+
+      // Initial load
+      loadDocuments();
+    })();
+  </script>
+  <style>
+    .arrow.rotated { transform: rotate(90deg); }
+    .success-toast {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #1e6df2;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 60px;
+      font-weight: 500;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      animation: fadeInOut 2.5s ease forwards;
+      z-index: 2000;
+    }
+    @keyframes fadeInOut {
+      0% { opacity: 0; transform: translateY(20px); }
+      15% { opacity: 1; transform: translateY(0); }
+      85% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(20px); visibility: hidden; }
+    }
+    .delete-doc {
+      background: none;
+      border: none;
+      color: #e74c3c;
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 4px 8px;
+      border-radius: 30px;
+    }
+    .delete-doc:hover {
+      background: rgba(231,76,60,0.1);
+    }
+    .file-zone {
+      cursor: pointer;
+    }
+  </style>
+</body>
+</html>

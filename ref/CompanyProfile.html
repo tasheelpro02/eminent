@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · Company Profile</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.28;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* Sidebar (matching theme) */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* Main content */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* Company Profile container */
+    .profile-container {
+      padding: 8px 28px 28px;
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .page-header h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+
+    /* Profile card */
+    .profile-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 48px;
+      padding: 32px;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 20px 40px -20px rgba(0,30,60,0.2);
+      margin-bottom: 30px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.8rem;
+      margin-bottom: 2rem;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .input-group label {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #1f4870;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .input-group label i {
+      width: 20px;
+      color: #2f6ed4;
+    }
+    input, select, textarea {
+      background: white;
+      border: 1px solid #dee4ed;
+      border-radius: 28px;
+      padding: 12px 18px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      color: #111e2e;
+      transition: all 0.2s;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: #2f6ed4;
+      box-shadow: 0 0 0 3px rgba(47,110,212,0.15);
+    }
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    /* Logo upload area */
+    .logo-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      background: rgba(255,255,255,0.5);
+      border-radius: 32px;
+      border: 1px dashed #2f6ed4;
+    }
+    .logo-preview {
+      width: 120px;
+      height: 120px;
+      border-radius: 60px;
+      object-fit: cover;
+      background: #f0f4fa;
+      border: 2px solid #2f6ed4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-preview img {
+      width: 100%;
+      height: 100%;
+      border-radius: 60px;
+      object-fit: cover;
+    }
+    .logo-placeholder {
+      font-size: 3rem;
+      color: #8fabbd;
+    }
+    .btn-secondary {
+      background: rgba(255,255,240,0.9);
+      border: 1px solid #cddae9;
+      color: #2c4c7c;
+      font-weight: 500;
+      padding: 8px 20px;
+      border-radius: 40px;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-secondary:hover {
+      background: white;
+      transform: translateY(-2px);
+    }
+    .btn-primary {
+      background: #1e6df2;
+      border: none;
+      color: white;
+      font-weight: 600;
+      padding: 12px 28px;
+      border-radius: 40px;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+    }
+    .btn-primary:hover {
+      background: #0f58d4;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(30,109,242,0.3);
+    }
+    .action-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .success-toast {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #1e6df2;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 60px;
+      font-weight: 500;
+      z-index: 2000;
+      animation: fadeInOut 2.5s ease forwards;
+      pointer-events: none;
+    }
+    @keyframes fadeInOut {
+      0% { opacity: 0; transform: translateY(20px); }
+      15% { opacity: 1; transform: translateY(0); }
+      85% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(20px); visibility: hidden; }
+    }
+    footer {
+      margin-top: 1rem;
+      font-size: 0.75rem;
+      text-align: right;
+      color: #6f7d95;
+    }
+    @media (max-width: 700px) {
+      .sidebar { width: 240px; }
+      .profile-container { padding: 8px 16px 28px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+  <div class="app-container">
+    <!-- Sidebar with Company Profile under Admin submenu -->
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+      <div class="sidebar-menu">
+        <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item"><i class="fas fa-users"></i> Customers</div>
+        <div class="menu-item has-submenu" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-sales"><div class="submenu"><div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div><div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div></div></div>
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+        <div class="menu-item has-submenu" data-target="sub-acc"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-acc"><div class="submenu">
+          <div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div>
+          <div class="menu-item"><i class="fas fa-wallet"></i> Expense</div>
+          <div class="menu-item"><i class="fas fa-chart-line"></i> Account Balance</div>
+        </div></div>
+        <div class="menu-item has-submenu" data-target="sub-admin"><i class="fas fa-shield"></i> Admin <i class="fas fa-chevron-right arrow rotated"></i></div>
+        <div class="submenu-container open" id="sub-admin"><div class="submenu">
+          <div class="menu-item active"><i class="fas fa-building"></i> Company Profile</div>
+          <div class="menu-item"><i class="fas fa-user-lock"></i> Users & Roles</div>
+        </div></div>
+        <div class="menu-item"><i class="fas fa-folder-open"></i> Documents</div>
+      </div>
+    </div>
+
+    <!-- Main Company Profile Content -->
+    <div class="main">
+      <div class="top-bar">
+        <div></div>
+        <div class="user-profile">
+          <div class="user-info"><img src="https://i.pravatar.cc/120?u=profile"><span>Michael Chen</span></div>
+          <button class="logout-btn" onclick="alert('Demo logout')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="profile-container">
+        <div class="page-header">
+          <h1><i class="fas fa-building"></i> Company Profile</h1>
+        </div>
+
+        <div class="profile-card">
+          <form id="companyProfileForm">
+            <div class="form-grid">
+              <!-- Logo Upload -->
+              <div class="input-group" style="grid-column: span 1;">
+                <label><i class="fas fa-image"></i> Company Logo</label>
+                <div class="logo-area">
+                  <div class="logo-preview" id="logoPreview">
+                    <i class="fas fa-building logo-placeholder"></i>
+                  </div>
+                  <input type="file" id="logoUpload" accept="image/*" style="display: none;">
+                  <button type="button" id="uploadLogoBtn" class="btn-secondary"><i class="fas fa-upload"></i> Upload Logo</button>
+                </div>
+              </div>
+
+              <div class="input-group">
+                <label><i class="fas fa-building"></i> Company Name *</label>
+                <input type="text" id="companyName" placeholder="Eminent Business LLC" required>
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-hashtag"></i> Tax Number (TRN)</label>
+                <input type="text" id="taxNumber" placeholder="1234567890">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-registered"></i> Registration Number</label>
+                <input type="text" id="regNumber" placeholder="CR-123456">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-money-bill-wave"></i> Base Currency</label>
+                <select id="currency">
+                  <option value="AED">AED - UAE Dirham</option>
+                  <option value="USD">USD - US Dollar</option>
+                  <option value="EUR">EUR - Euro</option>
+                  <option value="GBP">GBP - British Pound</option>
+                  <option value="SAR">SAR - Saudi Riyal</option>
+                  <option value="INR">INR - Indian Rupee</option>
+                </select>
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-globe"></i> Industry / Sector</label>
+                <input type="text" id="industry" placeholder="Technology, Consulting, etc.">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-calendar-alt"></i> Established Date</label>
+                <input type="date" id="establishedDate">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-phone-alt"></i> Phone Number</label>
+                <input type="tel" id="phone" placeholder="+971 4 123 4567">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-envelope"></i> Email Address</label>
+                <input type="email" id="email" placeholder="info@eminent.com">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-globe-asia"></i> Website</label>
+                <input type="url" id="website" placeholder="https://www.eminent.com">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-map-marker-alt"></i> Address Line 1</label>
+                <input type="text" id="addressLine1" placeholder="Building, Street">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-map-marker-alt"></i> Address Line 2</label>
+                <input type="text" id="addressLine2" placeholder="Area, City">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-city"></i> City / Emirate</label>
+                <input type="text" id="city" placeholder="Dubai">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-map-pin"></i> P.O. Box</label>
+                <input type="text" id="poBox" placeholder="12345">
+              </div>
+              <div class="input-group">
+                <label><i class="fas fa-language"></i> Primary Language</label>
+                <select id="language">
+                  <option value="en">English</option>
+                  <option value="ar">Arabic</option>
+                  <option value="fr">French</option>
+                </select>
+              </div>
+              <div class="input-group" style="grid-column: span 2;">
+                <label><i class="fas fa-info-circle"></i> Company Description / Bio</label>
+                <textarea id="description" rows="3" placeholder="Brief description of your company, mission, etc."></textarea>
+              </div>
+            </div>
+            <div class="action-buttons">
+              <button type="button" id="resetBtn" class="btn-secondary"><i class="fas fa-undo-alt"></i> Reset</button>
+              <button type="submit" id="saveBtn" class="btn-primary"><i class="fas fa-save"></i> Save Profile</button>
+            </div>
+          </form>
+        </div>
+        <footer>All data is stored locally in your browser. Logo is saved as base64.</footer>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast message container -->
+  <div id="toastMessage" style="position: fixed; bottom: 30px; right: 30px; z-index: 2000;"></div>
+
+  <script>
+    (function(){
+      // ---------- Particle Background ----------
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height, particles = [];
+      const PARTICLE_COUNT = 55;
+      function initParticles() {
+        particles = [];
+        for(let i=0;i<PARTICLE_COUNT;i++) particles.push({ x: Math.random()*width, y: Math.random()*height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 });
+      }
+      function resizeCanvas() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; initParticles(); }
+      function drawParticles() {
+        if(!ctx) return; ctx.clearRect(0,0,width,height);
+        for (let p of particles) { p.x += p.vx; p.y += p.vy; if(p.x<0) p.x=width; if(p.x>width) p.x=0; if(p.y<0) p.y=height; if(p.y>height) p.y=0; }
+        for(let i=0;i<particles.length;i++) for(let j=i+1;j<particles.length;j++) { const dx = particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y, dist=Math.hypot(dx,dy); if(dist<120) { ctx.beginPath(); ctx.moveTo(particles[i].x,particles[i].y); ctx.lineTo(particles[j].x,particles[j].y); ctx.strokeStyle=`rgba(70,130,210,${0.18*(1-dist/120)})`; ctx.lineWidth=1; ctx.stroke(); } }
+        for(let p of particles) { ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.8,0,Math.PI*2); ctx.fillStyle='rgba(70,120,200,0.4)'; ctx.fill(); }
+        requestAnimationFrame(drawParticles);
+      }
+      window.addEventListener('resize', resizeCanvas); resizeCanvas(); drawParticles();
+
+      // Sidebar submenus
+      document.querySelectorAll('.has-submenu').forEach(item=>{
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          const target = document.getElementById(this.dataset.target);
+          const arrow = this.querySelector('.arrow');
+          if(target) target.classList.toggle('open');
+          if(arrow) arrow.classList.toggle('rotated');
+        });
+      });
+      // Demo alerts for other menu items
+      document.querySelectorAll('.menu-item:not(.has-submenu)').forEach(el=>{
+        if(!el.classList.contains('active')) el.addEventListener('click',()=>alert('Demo: Company Profile page is fully functional. Other modules are for demonstration.'));
+      });
+
+      // ---------- Company Profile Data ----------
+      const STORAGE_KEY = 'eminent_company_profile';
+      
+      // Default profile data
+      const defaultProfile = {
+        logoDataURL: '',
+        companyName: '',
+        taxNumber: '',
+        regNumber: '',
+        currency: 'AED',
+        industry: '',
+        establishedDate: '',
+        phone: '',
+        email: '',
+        website: '',
+        addressLine1: '',
+        addressLine2: '',
+        city: '',
+        poBox: '',
+        language: 'en',
+        description: ''
+      };
+
+      // Load saved profile or initialize
+      let profile = { ...defaultProfile };
+      function loadProfile() {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          try {
+            profile = JSON.parse(saved);
+          } catch(e) { console.error(e); }
+        }
+        // Apply to form fields
+        document.getElementById('companyName').value = profile.companyName || '';
+        document.getElementById('taxNumber').value = profile.taxNumber || '';
+        document.getElementById('regNumber').value = profile.regNumber || '';
+        document.getElementById('currency').value = profile.currency || 'AED';
+        document.getElementById('industry').value = profile.industry || '';
+        document.getElementById('establishedDate').value = profile.establishedDate || '';
+        document.getElementById('phone').value = profile.phone || '';
+        document.getElementById('email').value = profile.email || '';
+        document.getElementById('website').value = profile.website || '';
+        document.getElementById('addressLine1').value = profile.addressLine1 || '';
+        document.getElementById('addressLine2').value = profile.addressLine2 || '';
+        document.getElementById('city').value = profile.city || '';
+        document.getElementById('poBox').value = profile.poBox || '';
+        document.getElementById('language').value = profile.language || 'en';
+        document.getElementById('description').value = profile.description || '';
+        
+        // Display logo
+        const previewDiv = document.getElementById('logoPreview');
+        if (profile.logoDataURL && profile.logoDataURL.startsWith('data:image')) {
+          previewDiv.innerHTML = `<img src="${profile.logoDataURL}" alt="Company Logo">`;
+        } else {
+          previewDiv.innerHTML = `<i class="fas fa-building logo-placeholder"></i>`;
+        }
+      }
+
+      // Save profile from form
+      function saveProfile() {
+        const newProfile = {
+          logoDataURL: profile.logoDataURL, // keep existing unless updated
+          companyName: document.getElementById('companyName').value.trim(),
+          taxNumber: document.getElementById('taxNumber').value.trim(),
+          regNumber: document.getElementById('regNumber').value.trim(),
+          currency: document.getElementById('currency').value,
+          industry: document.getElementById('industry').value.trim(),
+          establishedDate: document.getElementById('establishedDate').value,
+          phone: document.getElementById('phone').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          website: document.getElementById('website').value.trim(),
+          addressLine1: document.getElementById('addressLine1').value.trim(),
+          addressLine2: document.getElementById('addressLine2').value.trim(),
+          city: document.getElementById('city').value.trim(),
+          poBox: document.getElementById('poBox').value.trim(),
+          language: document.getElementById('language').value,
+          description: document.getElementById('description').value.trim()
+        };
+        profile = newProfile;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+        showToast('Company profile saved successfully!');
+      }
+
+      // Reset to empty form (clear all fields)
+      function resetProfile() {
+        if (confirm('Reset all company information? This will clear all saved data.')) {
+          profile = { ...defaultProfile, logoDataURL: '' };
+          localStorage.removeItem(STORAGE_KEY);
+          loadProfile(); // reloads empty
+          showToast('Profile reset to defaults.');
+        }
+      }
+
+      // Logo upload handling
+      const logoUploadInput = document.getElementById('logoUpload');
+      const uploadBtn = document.getElementById('uploadLogoBtn');
+      uploadBtn.addEventListener('click', () => logoUploadInput.click());
+      logoUploadInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file && file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = function(ev) {
+            const dataURL = ev.target.result;
+            profile.logoDataURL = dataURL;
+            // Update preview
+            const previewDiv = document.getElementById('logoPreview');
+            previewDiv.innerHTML = `<img src="${dataURL}" alt="Company Logo">`;
+            showToast('Logo uploaded. Remember to save profile.');
+          };
+          reader.readAsDataURL(file);
+        } else if (file) {
+          alert('Please select a valid image file (jpg, png, etc.)');
+        }
+      });
+
+      // Helper toast
+      function showToast(message) {
+        const toastContainer = document.getElementById('toastMessage');
+        const toast = document.createElement('div');
+        toast.className = 'success-toast';
+        toast.innerText = message;
+        toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.remove();
+        }, 2500);
+      }
+
+      // Form submission
+      const form = document.getElementById('companyProfileForm');
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        saveProfile();
+      });
+
+      // Reset button
+      document.getElementById('resetBtn').addEventListener('click', resetProfile);
+
+      // Initial load
+      loadProfile();
+    })();
+  </script>
+  <style>
+    .arrow.rotated { transform: rotate(90deg); }
+    .success-toast {
+      background: #1e6df2;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 60px;
+      font-weight: 500;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      animation: fadeInOut 2.5s ease forwards;
+      margin-bottom: 10px;
+    }
+    @keyframes fadeInOut {
+      0% { opacity: 0; transform: translateY(20px); }
+      15% { opacity: 1; transform: translateY(0); }
+      85% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(20px); visibility: hidden; }
+    }
+  </style>
+</body>
+</html>

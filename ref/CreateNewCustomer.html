@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eminent · Customers · Add attachment modal with preview</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Google Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f9ff;
+      color: #1e2f4a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.25;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(1px);
+    }
+
+    /* ----- SIDEBAR (light glass) ----- */
+    .sidebar {
+      width: 280px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(18px) saturate(180%);
+      border-right: 1px solid rgba(0, 30, 60, 0.1);
+      color: #1e3b5c;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 25px -8px rgba(0, 0, 0, 0.05);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-header h2 {
+      font-weight: 700;
+      font-size: 1.8rem;
+      background: linear-gradient(145deg, #113355, #2f5b8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-menu {
+      flex: 1;
+      padding: 20px 12px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      color: #1f3a60;
+      transition: 0.2s;
+      cursor: pointer;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .menu-item i { width: 22px; color: #3f6190; }
+    .menu-item:hover { background: rgba(255,255,255,0.9); }
+    .menu-item.active {
+      background: white;
+      border-left: 4px solid #2f6ed4;
+      box-shadow: 0 5px 15px rgba(0,60,130,0.1);
+    }
+
+    .submenu-container {
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 0;
+    }
+    .submenu-container.open { max-height: 300px; }
+    .submenu { margin-left: 32px; border-left: 1px dashed rgba(0,0,0,0.15); }
+    .submenu .menu-item { padding: 8px 16px; }
+
+    /* ----- MAIN CONTENT ----- */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: transparent;
+    }
+
+    .top-bar {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      margin: 18px 28px 8px 28px;
+      border-radius: 60px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.05);
+    }
+
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      background: rgba(255,255,255,0.8);
+      border-radius: 40px;
+      padding: 6px 16px;
+      border: 1px solid rgba(0,0,0,0.06);
+      width: 280px;
+    }
+    .search-wrapper i { color: #6a7f9f; margin-right: 10px; }
+    .search-wrapper input {
+      border: none; background: transparent; outline: none; width: 100%;
+      color: #1e3b5c;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.6); padding: 4px 16px 4px 8px;
+      border-radius: 40px;
+    }
+    .user-info img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid white; }
+    .user-info span { font-weight: 600; color: #1d3b5c; }
+    .logout-btn {
+      background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.1);
+      padding: 6px 20px; border-radius: 40px; color: #1f3a60; font-weight: 500;
+      cursor: pointer; transition: 0.2s;
+    }
+    .logout-btn:hover { background: white; }
+
+    /* Customer Page */
+    .customer-container {
+      padding: 8px 28px 28px;
+      position: relative;
+      min-height: calc(100vh - 100px);
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .page-header h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1f3a60;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 16px;
+    }
+
+    .new-customer-btn {
+      background: white;
+      border: 1px solid #2f6ed4;
+      color: #2f6ed4;
+      padding: 12px 28px;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0,40,80,0.08);
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .new-customer-btn:hover {
+      background: #eef5ff;
+      transform: scale(1.02);
+    }
+
+    /* Form card */
+    .form-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(16px);
+      border-radius: 48px;
+      padding: 32px 36px;
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: 0 20px 40px -20px rgba(0,30,60,0.2);
+      margin-bottom: 80px;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      flex: 1 1 calc(33.333% - 16px);
+      min-width: 240px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 500;
+      font-size: 0.9rem;
+      color: #2a4b77;
+      margin-bottom: 6px;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 30px;
+      border: 1px solid rgba(0,0,0,0.08);
+      background: white;
+      font-size: 0.95rem;
+      outline: none;
+      transition: 0.2s;
+    }
+
+    .form-group input:focus, .form-group select:focus {
+      border-color: #3f7bcb;
+      box-shadow: 0 0 0 3px rgba(60,110,200,0.15);
+    }
+
+    /* PRO toggle */
+    .pro-toggle {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin: 25px 0 15px;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 70px;
+      height: 34px;
+    }
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: .3s;
+      border-radius: 34px;
+    }
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 26px;
+      width: 26px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+    input:checked + .toggle-slider {
+      background-color: #2f6ed4;
+    }
+    input:checked + .toggle-slider:before {
+      transform: translateX(36px);
+    }
+    .pro-label {
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: #1f3a60;
+    }
+    .pro-badge {
+      background: #e3f0ff;
+      padding: 6px 16px;
+      border-radius: 40px;
+      font-size: 0.9rem;
+      color: #2f6ed4;
+      font-weight: 500;
+    }
+
+    /* attachments section */
+    .attachments-section {
+      margin-top: 36px;
+    }
+
+    .attachments-title {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: #1f3a60;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .attachment-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-bottom: 30px;
+    }
+
+    .attachment-item {
+      background: white;
+      border-radius: 28px;
+      padding: 20px 18px;
+      width: 200px;
+      text-align: center;
+      box-shadow: 0 10px 20px -8px rgba(0,0,0,0.1);
+      border: 1px solid rgba(0,0,0,0.04);
+    }
+
+    .attachment-item i {
+      font-size: 2.5rem;
+      color: #3f6190;
+      margin-bottom: 10px;
+    }
+
+    .attachment-item .file-name {
+      font-weight: 500;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+
+    .thumb-preview {
+      width: 100%;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 16px;
+      margin-bottom: 12px;
+      border: 1px solid #dbe4f0;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .thumb-preview:hover {
+      transform: scale(1.02);
+      box-shadow: 0 8px 18px -8px #2f6ed4;
+    }
+
+    .add-attachment-btn {
+      background: rgba(255,255,255,0.8);
+      border: 2px dashed #9bb4d4;
+      border-radius: 40px;
+      padding: 12px 30px;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #2f5b8a;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      transition: 0.2s;
+    }
+    .add-attachment-btn:hover {
+      background: white;
+      border-color: #2f6ed4;
+    }
+
+    /* simple upload button */
+    .upload-simple {
+      background: #e3f0ff;
+      border: 1px solid #b8d2f0;
+      padding: 6px 16px;
+      border-radius: 30px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.2s;
+    }
+    .upload-simple:hover {
+      background: white;
+      border-color: #2f6ed4;
+    }
+
+    /* save button */
+    .save-customer-fixed {
+      position: sticky;
+      bottom: 30px;
+      float: right;
+      margin-top: 20px;
+      z-index: 100;
+    }
+    .save-btn {
+      background: #1f3a60;
+      color: white;
+      border: none;
+      padding: 16px 42px;
+      border-radius: 60px;
+      font-weight: 700;
+      font-size: 1.2rem;
+      cursor: pointer;
+      box-shadow: 0 20px 35px -10px #0a2a4a;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .save-btn:hover {
+      background: #2a4b7a;
+      transform: scale(1.02);
+      box-shadow: 0 25px 45px -12px #1e4e8f;
+    }
+
+    /* Image preview modal */
+    .image-modal {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      visibility: hidden;
+      opacity: 0;
+      transition: 0.2s;
+    }
+    .image-modal.active {
+      visibility: visible;
+      opacity: 1;
+    }
+    .image-modal img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 24px;
+      box-shadow: 0 40px 70px black;
+      border: 4px solid white;
+    }
+    .close-image-modal {
+      position: absolute;
+      top: 30px; right: 40px;
+      font-size: 3rem;
+      color: white;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .close-image-modal:hover { transform: rotate(90deg); color: #ffb347; }
+
+    /* Add Attachment Modal */
+    .attach-modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 10, 20, 0.4);
+      backdrop-filter: blur(8px);
+      z-index: 1100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      visibility: hidden;
+      opacity: 0;
+      transition: 0.2s;
+    }
+    .attach-modal-overlay.active {
+      visibility: visible;
+      opacity: 1;
+    }
+    .attach-modal-card {
+      background: white;
+      border-radius: 48px;
+      padding: 36px 40px;
+      width: 500px;
+      max-width: 90%;
+      box-shadow: 0 50px 70px -20px #0a1e32;
+      transform: scale(0.95);
+      transition: transform 0.25s;
+    }
+    .active .attach-modal-card {
+      transform: scale(1);
+    }
+    .attach-modal-card h2 {
+      font-size: 1.8rem;
+      color: #1f3a60;
+      margin-bottom: 8px;
+    }
+    .attach-modal-card .modal-sub {
+      color: #5b7290;
+      margin-bottom: 24px;
+      border-bottom: 1px dashed #d0ddeb;
+      padding-bottom: 12px;
+    }
+    .attach-modal-field {
+      margin-bottom: 22px;
+    }
+    .attach-modal-field label {
+      display: block;
+      font-weight: 500;
+      color: #2a4b77;
+      margin-bottom: 8px;
+    }
+    .attach-modal-field input {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 40px;
+      border: 1px solid #c5d5e8;
+      font-size: 1rem;
+      outline: none;
+    }
+    .attach-modal-field input:focus {
+      border-color: #2f6ed4;
+      box-shadow: 0 0 0 3px rgba(47,110,212,0.2);
+    }
+    .file-input-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .file-input-row input[type="file"] {
+      display: none;
+    }
+    .fake-upload {
+      background: #e3f0ff;
+      padding: 12px 24px;
+      border-radius: 40px;
+      cursor: pointer;
+      border: 1px solid #b8d2f0;
+      transition: 0.2s;
+    }
+    .fake-upload:hover {
+      background: white;
+      border-color: #2f6ed4;
+    }
+    .preview-thumb {
+      max-width: 100px;
+      max-height: 80px;
+      border-radius: 16px;
+      border: 1px solid #ccc;
+      object-fit: cover;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 16px;
+      margin-top: 32px;
+    }
+    .modal-btn {
+      flex: 1;
+      padding: 14px 0;
+      border-radius: 50px;
+      border: none;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: 0.2s;
+      background: white;
+      border: 1px solid #c7d9f0;
+      color: #1f3a60;
+    }
+    .modal-btn.primary {
+      background: #1f3a60;
+      color: white;
+      border: none;
+    }
+    .modal-btn.primary:hover { background: #2a4b7a; }
+    .modal-btn.secondary:hover { background: #ecf3ff; }
+    .close-attach-modal {
+      position: absolute;
+      top: 24px; right: 28px;
+      font-size: 1.8rem;
+      color: #8a9fc0;
+      cursor: pointer;
+    }
+    .close-attach-modal:hover { color: #1f3a60; transform: rotate(90deg); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- SIDEBAR (Customers active) -->
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Eminent<span style="font-weight:300;">Docs</span></h2></div>
+      <div class="sidebar-menu">
+        <div class="menu-item"><i class="fas fa-chart-pie"></i> Dashboard</div>
+        <div class="menu-item"><i class="fas fa-tasks"></i> Tasks</div>
+        <div class="menu-item active"><i class="fas fa-users"></i> Customers</div>
+        <!-- Sales sub -->
+        <div class="menu-item has-submenu" data-target="sub-sales"><i class="fas fa-chart-line"></i> Sales <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-sales"><div class="submenu"><div class="menu-item"><i class="fas fa-credit-card"></i> Transactions</div><div class="menu-item"><i class="fas fa-file-invoice"></i> Invoice</div><div class="menu-item"><i class="fas fa-money-bill-wave"></i> Payments</div></div></div>
+        <div class="menu-item"><i class="fas fa-cogs"></i> Services</div>
+        <!-- Accounting sub -->
+        <div class="menu-item has-submenu" data-target="sub-acc"><i class="fas fa-book"></i> Accounting <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-acc"><div class="submenu"><div class="menu-item"><i class="fas fa-exchange-alt"></i> Transaction</div><div class="menu-item"><i class="fas fa-wallet"></i> Expense</div><div class="menu-item"><i class="fas fa-calculator"></i> Taxes</div></div></div>
+        <!-- HR sub -->
+        <div class="menu-item has-submenu" data-target="sub-hr"><i class="fas fa-users-gear"></i> HR <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-hr"><div class="submenu"><div class="menu-item"><i class="fas fa-id-card"></i> Employees</div><div class="menu-item"><i class="fas fa-calendar-check"></i> Attendance</div></div></div>
+        <div class="menu-item"><i class="fas fa-folder-open"></i> Documents</div>
+        <!-- Admin sub -->
+        <div class="menu-item has-submenu" data-target="sub-admin"><i class="fas fa-shield"></i> Admin <i class="fas fa-chevron-right arrow"></i></div>
+        <div class="submenu-container" id="sub-admin"><div class="submenu"><div class="menu-item"><i class="fas fa-user-lock"></i> Users & Roles</div></div></div>
+      </div>
+    </div>
+
+    <!-- MAIN CUSTOMER PAGE -->
+    <div class="main">
+      <div class="top-bar">
+        <div class="search-wrapper"><i class="fas fa-search"></i><input placeholder="Search customers..."></div>
+        <div class="user-profile">
+          <div class="user-info"><img src="https://i.pravatar.cc/120?u=eminent123"><span>Michael Chen</span></div>
+          <button class="logout-btn" onclick="alert('Logged out demo')"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+      </div>
+
+      <div class="customer-container">
+        <div class="page-header">
+          <h1>Customer Information</h1>
+          <div class="header-actions">
+            <button class="new-customer-btn" onclick="alert('Create new customer (demo)')"><i class="fas fa-user-plus"></i> New Customer</button>
+          </div>
+        </div>
+
+        <div class="form-card">
+          <!-- Company details row 1 -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Company Name (En)</label>
+              <input type="text" placeholder="e.g. TechSource LLC" id="companyEn">
+            </div>
+            <div class="form-group">
+              <label>Company Name (Ar)</label>
+              <input type="text" placeholder="الشركة التقنية" id="companyAr">
+            </div>
+            <div class="form-group">
+              <label>License Number</label>
+              <input type="text" placeholder="12345678" id="license">
+            </div>
+          </div>
+          <!-- row 2 -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Company MoHRE Number</label>
+              <input type="text" placeholder="MOHRE-9876" id="mohre">
+            </div>
+            <div class="form-group">
+              <label>Immigration Card Number</label>
+              <input type="text" placeholder="IMM-54321" id="immigrationCard">
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" placeholder="contact@company.com" id="email">
+            </div>
+          </div>
+          <!-- row 3 -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Mobile Number</label>
+              <input type="tel" placeholder="+971 50 123 4567" id="mobile">
+            </div>
+            <div class="form-group">
+              <label>Owner</label>
+              <input type="text" placeholder="Ahmed Al Maktoum" id="owner">
+            </div>
+            <div class="form-group">
+              <label>EID Number</label>
+              <input type="text" placeholder="784-1990-1234567-1" id="eid">
+            </div>
+          </div>
+          <!-- row 4 -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Address</label>
+              <input type="text" placeholder="Office 101, Burj District" id="address">
+            </div>
+            <div class="form-group">
+              <label>Emirates</label>
+              <select id="emirates">
+                <option>Dubai</option>
+                <option>Abu Dhabi</option>
+                <option>Sharjah</option>
+                <option>Ajman</option>
+                <option>RAK</option>
+                <option>Fujairah</option>
+                <option>Umm Al Quwain</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Company Category</label>
+              <select id="category">
+                <option>1</option>
+                <option>2</option>
+                <option>3</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- PRO Toggle -->
+          <div class="pro-toggle">
+            <span class="pro-label">PRO Service</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="proToggle">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="pro-badge" id="proStatus">No</span>
+          </div>
+
+          <!-- ATTACHMENTS SECTION (Owner EID Copy removed) -->
+          <div class="attachments-section" id="attachmentsSection">
+            <div class="attachments-title">
+              <i class="fas fa-paperclip"></i> Attachments
+            </div>
+            <div class="attachment-grid" id="attachmentGrid"></div>
+            <button class="add-attachment-btn" id="addAttachmentBtn"><i class="fas fa-plus"></i> Add attachment</button>
+          </div>
+        </div>
+
+        <!-- Save Customer button (bottom right) -->
+        <div class="save-customer-fixed">
+          <button class="save-btn" onclick="alert('Customer saved (demo)')"><i class="fas fa-save"></i> Save Customer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image preview modal (for thumbnails) -->
+  <div class="image-modal" id="imageModal">
+    <span class="close-image-modal" id="closeImageModal">&times;</span>
+    <img id="modalImage" src="" alt="full preview">
+  </div>
+
+  <!-- Add Attachment Modal (with name, file, preview) -->
+  <div class="attach-modal-overlay" id="attachModal">
+    <div class="attach-modal-card">
+      <i class="fas fa-times close-attach-modal" id="closeAttachModal"></i>
+      <h2>Add attachment</h2>
+      <div class="modal-sub">Document details</div>
+      <div class="attach-modal-field">
+        <label>Document name</label>
+        <input type="text" id="attachName" placeholder="e.g. Trade license PDF">
+      </div>
+      <div class="attach-modal-field">
+        <label>File (JPG)</label>
+        <div class="file-input-row">
+          <input type="file" id="attachFile" accept="image/jpeg,image/jpg">
+          <label for="attachFile" class="fake-upload"><i class="fas fa-cloud-upload-alt"></i> Choose file</label>
+          <img id="attachPreview" class="preview-thumb" style="display:none;">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-btn secondary" id="cancelAttachBtn">Cancel</button>
+        <button class="modal-btn primary" id="saveAttachBtn">Add to list</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ----- PARTICLE BACKGROUND -----
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let width, height, particles = [];
+      const PARTICLE_COUNT = 50;
+      function initParticles() {
+        particles = [];
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          particles.push({ x: Math.random() * width, y: Math.random() * height, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2, size: Math.random()*2+1 });
+        }
+      }
+      function resizeCanvas() {
+        width = window.innerWidth; height = window.innerHeight;
+        canvas.width = width; canvas.height = height;
+        initParticles();
+      }
+      function drawParticles() {
+        ctx.clearRect(0,0,width,height);
+        for (let p of particles) {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x<0) p.x=width; if (p.x>width) p.x=0; if (p.y<0) p.y=height; if (p.y>height) p.y=0;
+        }
+        for (let i=0; i<particles.length; i++) {
+          for (let j=i+1; j<particles.length; j++) {
+            const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y, dist = Math.sqrt(dx*dx+dy*dy);
+            if (dist < 120) {
+              ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.strokeStyle = `rgba(90, 140, 210, ${0.15*(1-dist/120)})`; ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+        }
+        for (let p of particles) {
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size*0.8, 0, Math.PI*2);
+          ctx.fillStyle = 'rgba(70, 120, 200, 0.4)'; ctx.fill();
+        }
+        requestAnimationFrame(drawParticles);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas(); drawParticles();
+
+      // ----- SUBMENU TOGGLE -----
+      document.querySelectorAll('.has-submenu').forEach(item => {
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          const target = document.getElementById(this.dataset.target);
+          const arrow = this.querySelector('.arrow');
+          if (target) target.classList.toggle('open');
+          if (arrow) arrow.classList.toggle('rotated');
+        });
+      });
+
+      // ----- PRO TOGGLE & ATTACHMENT LOGIC (Owner EID Copy removed) -----
+      const proToggle = document.getElementById('proToggle');
+      const proStatus = document.getElementById('proStatus');
+      const attachmentGrid = document.getElementById('attachmentGrid');
+      const addBtn = document.getElementById('addAttachmentBtn');
+
+      // Base attachments without "Owner EID Copy"
+      const baseAttachments = [
+        { name: 'License copy', icon: 'fa-file-signature', file: null },
+        { name: 'Immigration Card', icon: 'fa-id-card', file: null },
+        { name: 'Owner EID', icon: 'fa-id-card', file: null },
+        { name: 'Ejari', icon: 'fa-file-contract', file: null }
+      ];
+
+      const proAttachments = [
+        { name: 'Emirates ID Copy', icon: 'fa-id-card', file: null }
+      ];
+
+      let currentAttachments = [...baseAttachments];
+
+      function updatePRO() {
+        const isPRO = proToggle.checked;
+        proStatus.innerText = isPRO ? 'Yes' : 'No';
+        currentAttachments = isPRO ? [...proAttachments] : [...baseAttachments];
+        renderAttachments();
+      }
+
+      proToggle.addEventListener('change', updatePRO);
+
+      function renderAttachments() {
+        let html = '';
+        currentAttachments.forEach((att, index) => {
+          const file = att.file;
+          const thumbSrc = file ? URL.createObjectURL(file) : null;
+          html += `
+            <div class="attachment-item" data-index="${index}">
+              ${thumbSrc ? `<img src="${thumbSrc}" class="thumb-preview" data-full="${thumbSrc}" alt="thumb">` : `<i class="fas ${att.icon}"></i>`}
+              <div class="file-name">${att.name}</div>
+              ${!file ? '<span style="font-size:0.8rem; color:#a0b8d0;">no file</span>' : ''}
+              <div>
+                <input type="file" accept="image/jpeg,image/jpg" class="file-input" data-index="${index}" style="display:none;" id="file-${index}">
+                <button class="upload-simple" data-index="${index}"><i class="fas fa-upload"></i> upload</button>
+              </div>
+            </div>
+          `;
+        });
+        attachmentGrid.innerHTML = html;
+
+        // Upload button triggers hidden file input
+        document.querySelectorAll('.upload-simple').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const idx = e.currentTarget.dataset.index;
+            document.getElementById(`file-${idx}`).click();
+          });
+        });
+
+        // File input change handler
+        document.querySelectorAll('.file-input').forEach(input => {
+          input.addEventListener('change', (e) => {
+            const idx = e.target.dataset.index;
+            if (e.target.files.length > 0) {
+              currentAttachments[idx].file = e.target.files[0];
+              renderAttachments(); // re-render to show thumb
+            }
+          });
+        });
+
+        // Thumbnail click -> preview
+        document.querySelectorAll('.thumb-preview').forEach(img => {
+          img.addEventListener('click', (e) => {
+            showImageModal(e.target.src);
+          });
+        });
+      }
+
+      // Image modal (for thumbnails)
+      const modal = document.getElementById('imageModal');
+      const modalImg = document.getElementById('modalImage');
+      const closeModalBtn = document.getElementById('closeImageModal');
+
+      function showImageModal(src) {
+        modalImg.src = src;
+        modal.classList.add('active');
+      }
+
+      closeModalBtn.addEventListener('click', () => {
+        modal.classList.remove('active');
+      });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('active');
+      });
+
+      // ----- ADD ATTACHMENT MODAL (with preview) -----
+      const attachModal = document.getElementById('attachModal');
+      const closeAttachModal = document.getElementById('closeAttachModal');
+      const cancelAttachBtn = document.getElementById('cancelAttachBtn');
+      const saveAttachBtn = document.getElementById('saveAttachBtn');
+      const attachNameInput = document.getElementById('attachName');
+      const attachFileInput = document.getElementById('attachFile');
+      const attachPreview = document.getElementById('attachPreview');
+
+      function openAttachModal() {
+        attachModal.classList.add('active');
+        attachNameInput.value = '';
+        attachFileInput.value = '';
+        attachPreview.style.display = 'none';
+        attachPreview.src = '';
+      }
+      function closeAttachModalFn() {
+        attachModal.classList.remove('active');
+      }
+
+      addBtn.addEventListener('click', openAttachModal);
+      closeAttachModal.addEventListener('click', closeAttachModalFn);
+      cancelAttachBtn.addEventListener('click', closeAttachModalFn);
+      attachModal.addEventListener('click', (e) => {
+        if (e.target === attachModal) closeAttachModalFn();
+      });
+
+      // Preview image when file selected
+      attachFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            attachPreview.src = event.target.result;
+            attachPreview.style.display = 'inline-block';
+          };
+          reader.readAsDataURL(file);
+        } else {
+          attachPreview.style.display = 'none';
+        }
+      });
+
+      // Save attachment from modal
+      saveAttachBtn.addEventListener('click', () => {
+        const name = attachNameInput.value.trim();
+        const file = attachFileInput.files[0];
+        if (!name || !file) {
+          alert('Please enter document name and select a file.');
+          return;
+        }
+        // Add to current attachments
+        currentAttachments.push({ name: name, icon: 'fa-file', file: file });
+        renderAttachments();
+        closeAttachModalFn();
+      });
+
+      // Initial render
+      updatePRO();
+    })();
+  </script>
+  <style>
+    .arrow.rotated { transform: rotate(90deg); }
+  </style>
+</body>
+</html>
